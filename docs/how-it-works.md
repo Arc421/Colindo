@@ -122,7 +122,7 @@ It started with a bill: on 15 December 2026, one user's sessions had started 152
 ## Limits
 
 - In chats of the Claude app, the conversation is not kept on the machine: the summary is guided, but your exact words cannot be brought back, and Colindo tells Claude so. In Claude Code on your computer, they can.
-- Tested by its self-checks on Linux and Windows 11. macOS has only been tested by GitHub's machines.
+- Tested by its self-checks on Linux, Windows and macOS at every change. Used for real on Linux and Windows only.
 - Memory gives back exact words, not always all of them: 600 characters per request, 1,200 for the last one, 840 for the first, about 18 answers to cards. The oldest give way when the budget is full, and Colindo says so.
 - It rereads the internal format of Claude Code conversations, which is not guaranteed. If it changes, the recall stays empty and nothing breaks.
 - Stored outputs contain the data as is, secrets included if there were any, for at least 7 days.

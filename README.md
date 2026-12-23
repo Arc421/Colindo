@@ -4,7 +4,7 @@
 
 **Claude does the work. Colindo makes sure it is done, checked, and not forgotten.**
 
-A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.5.70` · [MIT](LICENSE) · tested on Linux and Windows
+A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.5.70` · [MIT](LICENSE) · tested on Linux, Windows and macOS
 
 ## In short
 
