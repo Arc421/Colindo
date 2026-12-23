@@ -24,4 +24,4 @@ Description given: $ARGUMENTS
    `kind`: `mcp`, `plugin` or `folder`. For a folder, also give `"path"`, its absolute path: the doctor checks it and the uninstall never touches it. In PowerShell, use a here-string piped into `node`.
 5. **Show** the user the saved `how` and what you read as proof. They correct it: save again.
 
-From now on, at level medium and full, Colindo reads it when the topic calls for it, and writes there what lasts plus whatever the user asks it to note. To unlink: `node "${CLAUDE_PLUGIN_ROOT}/hooks/config.js" no-brain` (the notes are not touched).
+From now on, from level medium up, Colindo reads it when the topic calls for it, and writes there what lasts plus whatever the user asks it to note. To unlink: `node "${CLAUDE_PLUGIN_ROOT}/hooks/config.js" no-brain` (the notes are not touched).

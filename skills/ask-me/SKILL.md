@@ -1,6 +1,6 @@
 ---
 name: ask-me
-description: Questions the user with native cards before acting, until no choice is left open, then sums up, picks the method and starts. Run it on your own only if the Colindo method is in the context (level full) and a work request lacks precision or a choice that changes the result is not stated. Also when the user asks to be questioned. Not for a simple question or a request that is already clear.
+description: Questions the user with native cards before acting, until no choice is left open, then sums up, picks the method and starts. Run it on your own only if the Colindo method is in the context (level full or strict) and a work request lacks precision or a choice that changes the result is not stated. Also when the user asks to be questioned. Not for a simple question or a request that is already clear.
 argument-hint: "[your idea or project]"
 ---
 

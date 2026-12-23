@@ -1,4 +1,4 @@
-// memory.js: keeps the thread when Claude Code compacts the conversation (level medium and full).
+// memory.js: keeps the thread when Claude Code compacts the conversation (level medium and above).
 //   PreCompact: tells the summary what to keep.
 //   SessionStart (source compact): rereads the full conversation, which Claude Code keeps on disk, and gives Claude
 //     the exact facts back: the user's requests, choices, open tasks, changed files, last errors.

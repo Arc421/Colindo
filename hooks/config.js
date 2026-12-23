@@ -237,6 +237,12 @@ function test() { // node config.js --test
   put(path.join(u, "plugins", "data", "colindo-x", "models-audited.txt")); assert.strictEqual(dataDirs("${CLAUDE_PLUGIN_DATA}").length, 1, "found without the variable");
   process.env.CLAUDE_CONFIG_DIR = t;
   fs.writeFileSync(file(), "{broken"); assert.throws(() => save({ level: "low" })); assert.strictEqual(fs.readFileSync(file(), "utf8"), "{broken"); assert.strictEqual(level(), "medium");
+  // what the skills read: one line for a change, the level really in force for "show"
+  const run = (args, env) => require("child_process").execFileSync(process.execPath, [__filename, ...args], { encoding: "utf8", cwd: t, env: { ...process.env, CLAUDE_CONFIG_DIR: path.join(t, "cli"), CLAUDE_CODE_REMOTE: "", ...env } }).trim();
+  let shown = JSON.parse(run(["show"])); assert(shown.level === "medium" && !shown.levelChosen && shown.language.startsWith("auto"));
+  assert.strictEqual(run(["level", "strict"]), "Saved: level strict."); assert.strictEqual(run(["language", "French"]), "Saved: language French.");
+  shown = JSON.parse(run(["show"])); assert(shown.level === "strict" && shown.levelChosen && shown.language === "French");
+  assert.strictEqual(JSON.parse(run(["show"], { COLINDO: "off" })).level, "off"); assert(run(["level", "full"], { COLINDO: "off" }).includes("stays off"));
   fs.rmSync(t, { recursive: true }); console.log("OK config");
 }
 
@@ -252,7 +258,9 @@ function cli([cmd, ...rest]) {
   else if (cmd === "taste") return console.log(JSON.stringify(taste(), null, 2));
   else if (cmd === "create-brain") console.log("created " + createBrain(v));
   else if (cmd !== "show") throw new Error("show | level | language | setup done|later | browser-tests on|off | brain | no-brain | create-brain | taste | uninstall [--yes] [--backups]");
-  console.log(JSON.stringify({ file: file(), level: level({ cwd: process.cwd() }), ...read() }, null, 2));
+  const c = read(), now = level({ cwd: process.cwd() });
+  if (cmd !== "show") return console.log(`Saved: ${cmd}${v && cmd !== "create-brain" ? " " + v : ""}.` + (cmd === "level" && now !== c.level ? ` Colindo stays ${now} here: COLINDO=off or a .no-colindo file.` : ""));
+  console.log(JSON.stringify({ file: file(), language: "auto (the user's)", ...c, level: now, levelChosen: LEVELS.includes(c.level) }, null, 2));
 }
 
 if (require.main === module) {

@@ -1,6 +1,6 @@
 ---
 name: taste
-description: Learns the user's visual taste (references, reactions, design systems) and applies it, so that a page, image, slide or interface looks like theirs and not like AI. On its own only if the Colindo method is in the context (level full), before any new visual, and when the user reacts to one ("too AI", "love it"). Also when they give a reference to follow.
+description: Learns the user's visual taste (references, reactions, design systems) and applies it, so that a page, image, slide or interface looks like theirs and not like AI. On its own only if the Colindo method is in the context (level full or strict), before any new visual, and when the user reacts to one ("too AI", "love it"). Also when they give a reference to follow.
 argument-hint: "[a link, an image, a reaction, or nothing to see the profiles]"
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: images
-description: Finds real free photos, textures or 3D models, with licence and credit, for a page, slide, document or 3D scene. Run it on your own, without asking, if the Colindo method is in the context (level full) and the visual being made needs a real picture (a place, an object, a material) instead of a placeholder, a gradient or a drawing. Also when the user asks for images.
+description: Finds real free photos, textures or 3D models, with licence and credit, for a page, slide, document or 3D scene. Run it on your own, without asking, if the Colindo method is in the context (level full or strict) and the visual being made needs a real picture (a place, an object, a material) instead of a placeholder, a gradient or a drawing. Also when the user asks for images.
 argument-hint: "[what the image must show, and where it goes]"
 ---
 

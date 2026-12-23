@@ -1,6 +1,6 @@
 ---
 name: test
-description: Tests a web page for real in a browser without a window (clicks, forms, hidden errors, phone width) and returns the proof. Run it on your own only if the Colindo method is in the context (level full) and a web page has just been created or changed, beyond a word or a colour. Also when the user asks to test, check or screenshot a page.
+description: Tests a web page for real in a browser without a window (clicks, forms, hidden errors, phone width) and returns the proof. Run it on your own only if the Colindo method is in the context (level full or strict) and a web page has just been created or changed, beyond a word or a colour. Also when the user asks to test, check or screenshot a page.
 argument-hint: "[address or file, and what a visitor should be able to do]"
 ---
 

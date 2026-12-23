@@ -1,4 +1,4 @@
-// outputs.js: a large command or connector output goes to a file; Claude gets the beginning, the end and the error lines (level medium and full).
+// outputs.js: a large command or connector output goes to a file; Claude gets the beginning, the end and the error lines (level medium and above).
 //   PostToolUse (Bash, PowerShell, mcp__*). Never refuses or reruns anything. When in doubt, the output goes through untouched.
 //   Beyond 30,000 characters (commands) or 50,000 (connectors), Claude Code already stores the output and only shows its beginning.
 //   For a command, the extract is then taken from that full file, with the real end.
