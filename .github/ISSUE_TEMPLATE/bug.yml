@@ -1,0 +1,42 @@
+name: Bug
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not paste passwords, keys or private data**, in any field. Read the doctor report before pasting it. A security flaw goes [here](https://github.com/Arc421/colindo/security/advisories/new), in private."
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Report from /colindo:doctor
+      description: Run /colindo:doctor and paste what it says. If it cannot run, say why and give your Colindo, Claude Code and Node versions.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: Level
+      options: ["off", low, medium, full, strict, not sure]
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, macOS 15, Ubuntu 24.04...
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you did, then what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

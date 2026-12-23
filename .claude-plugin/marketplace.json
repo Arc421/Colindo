@@ -1,0 +1,12 @@
+{
+  "name": "colindo",
+  "description": "Colindo: COntrol, Review & Memory for Agents.",
+  "owner": { "name": "Arthur Blanc (ARC)" },
+  "plugins": [
+    {
+      "name": "colindo",
+      "source": "./",
+      "description": "Cheaper agents, checked work, nothing lost after a compaction."
+    }
+  ]
+}

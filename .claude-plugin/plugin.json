@@ -1,0 +1,28 @@
+{
+  "name": "colindo",
+  "displayName": "Colindo",
+  "version": "1.5.70",
+  "description": "COntrol, Review & Memory for Agents. Sub-agents that load only what they need, an independent critic on Opus, your exact words back after a compaction, large outputs kept out of context. Levels: off, low, medium, full, strict. /colindo:ask-me clears up a vague request, /colindo:better-prompt writes a prompt for the latest model, /colindo:audit slims your setup.",
+  "author": {
+    "name": "Arthur Blanc",
+    "url": "https://cv.arc421.fr"
+  },
+  "homepage": "https://github.com/Arc421/colindo#readme",
+  "repository": "https://github.com/Arc421/colindo",
+  "keywords": [
+    "claude-code",
+    "agents",
+    "subagents",
+    "hooks",
+    "context",
+    "memory",
+    "compaction",
+    "code-review",
+    "git",
+    "secrets",
+    "audit",
+    "tokens"
+  ],
+  "license": "MIT",
+  "types": "./hooks/band/types.d.ts"
+}
