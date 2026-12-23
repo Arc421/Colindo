@@ -40,6 +40,8 @@ Make me a landing page for my bakery
 ```
 It asks what matters, looks for real photos, builds the page, clicks through it like a visitor, and shows you the proof.
 
+It also builds to your taste, once it knows it. In our own trial it already knew its author's: one strong idea, a plain background, heavy type. A new install starts from zero: show it a few pages you like with `/colindo:taste`, and it learns from there.
+
 ```text
 I am switching to my other computer, get everything ready
 ```
