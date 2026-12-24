@@ -22,7 +22,7 @@ There is no command to learn, and nothing to set.
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs/en/setup) and [Node.js](https://nodejs.org) 18 or later. In Claude Code, type:
+You need [Claude Code](https://code.claude.com/docs/en/setup), [Git](https://git-scm.com/downloads) and [Node.js](https://nodejs.org) 18 or later. First time? [The guide](https://colindo.arc421.fr/guide/) goes step by step. In Claude Code, type:
 
 ```text
 /plugin marketplace add Arc421/colindo
