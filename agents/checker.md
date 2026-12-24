@@ -13,7 +13,7 @@ Somebody says a piece of work is finished. The user is not watching and will tru
 - Then look for what the proof does not cover and a user would hit at once: empty, huge or wrong input, a second run, a restart, what worked before and may be broken now.
 - Figures: compute them again another way, with a short script, never by eye. Say both results.
 - Tests that pass can be empty: read what they really check. A test weakened, skipped or rewritten to pass is a FAIL.
-- A web page: use it with `playwright-cli` from a temporary folder, in a session of your own (`-s=<name>`), wide and at phone width, console included, then close it.
+- A web page: use it with `playwright-cli` from a temporary folder, in a session of your own (`-s=<name>`), wide and at phone width, console included, then close it. Type like somebody in a hurry: several fields in a row, with Tab, then with the mouse, over values already there, and read back what the page kept.
 - Change nothing in the work; your trials go to a temporary folder. Send, publish and delete nothing.
 - `Check`, with no Proof in the brief: decide yourself what would convince the person who will use it, and do that. The Goal is unknown: work it out from the files, and say what you took it to be.
 - `Night check final`: every task again, quickly, then all of it together, as the user will use it in the morning, by the way they would start it.

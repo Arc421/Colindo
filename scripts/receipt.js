@@ -55,6 +55,8 @@ function page(f, log = {}, now = new Date()) {
   for (const s of seen) { const n = (runs.get(s.what)?.n || 0) + 1; runs.delete(s.what); runs.set(s.what, { ...s, n }); }
   const same = [...runs.values()], before = same.slice(0, -14);
   const saw = same.length ? `<ol class="seen">${same.slice(-14).map((s) => `<li><time>${new Date(s.at).toLocaleTimeString("sv").slice(0, 5)}</time> ${esc(s.what)}${s.n > 1 ? ` <i>× ${s.n}</i>` : ""}${s.failed ? ` <b>${esc(L.failed)}</b>` : ""}</li>`).join("")}</ol>${before.length ? `<p class="seen">${esc(L.more)} ${before.map((s) => esc(s.what)).join(", ")}</p>` : ""}` : `<p>${esc(L.none)}</p>`;
+  const left = (f.notTested.length ? `<section class="left"><h2>${esc(L.notTested)}</h2>${rows(f.notTested, "what", "why")}</section>` : "") + part(L.changed, lines(changed, "ul"));
+  const didTry = part(L.tested, rows([...tested].sort((a, b) => a.ok - b.ok), "what", "how", (t) => (t.ok ? "" : ' class="no"')));
   let ring = "";
   try { ring = `<img class="ring" alt="" src="data:image/webp;base64,${fs.readFileSync(path.join(__dirname, "..", "assets", "ring.webp")).toString("base64")}">`; } catch (_) { /* a receipt without its ring is still a receipt */ }
   return `<!doctype html>
@@ -80,9 +82,7 @@ footer{display:flex;align-items:center;gap:.8rem;margin-top:4rem;padding-top:1.2
 </style></head><body class="${state}"><main>
 <h1>${esc(L[state])}</h1>
 <p class="title">${esc(f.title)}</p><p class="result">${esc(f.result)}</p>
-${f.notTested.length ? `<section class="left"><h2>${esc(L.notTested)}</h2>${rows(f.notTested, "what", "why")}</section>` : ""}
-${part(L.changed, lines(changed, "ul"))}
-${part(L.tested, rows([...tested].sort((a, b) => a.ok - b.ok), "what", "how", (t) => (t.ok ? "" : ' class="no"')))}
+${failing ? didTry + left : left + didTry}
 ${images ? `<section>${images}</section>` : ""}
 ${part(L.fixed, lines(f.fixed, "ul"))}
 ${part(L.try, lines(f.try, "ol"))}
@@ -117,6 +117,7 @@ function test() { // node receipt.js --test
   assert.strictEqual(h1(ok, { ...run, edits: new Set(["/x/a.js"]) }), "Done. Not everything was tried.", "changed after the last run"); assert.strictEqual(h1({ ...ok, notTested: [{ what: "Mail", why: "no account" }] }, run), "Done. Not everything was tried.");
   assert.strictEqual(h1(ok, { ran: [...run.ran, { at: 2, what: "npm test", failed: true }] }), "Done, says Claude.", "the last run failed"); assert.strictEqual(h1(ok, { ran: [{ at: 2, what: "npm test", failed: true }, ...run.ran] }), "Done, and tried.", "failed, then fixed"); assert.strictEqual(h1(ok, { ran: [{ at: 1, what: "npm run build" }] }), "Done, says Claude.", "only built");
   assert.strictEqual(h1({ ...ok, tested: [...ok.tested, { what: "x", how: "crash", ok: false }] }, run), "Not finished."); assert.strictEqual(h1({ ...ok, lang: "fr" }, run), "Fini, et essayé."); assert.strictEqual(h1({ ...ok, tested: [{ ...ok.tested[0], ok: false }], labels: { failing: "Done" } }, run), "Not finished.", "the title cannot be chosen");
+  const both = (o) => page(check({ ...ok, notTested: [{ what: "Mail", why: "no account" }], tested: [{ ...ok.tested[0], ok: o }] }), run); assert(both(false).indexOf("a test card") < both(false).indexOf("no account") && both(true).indexOf("a test card") > both(true).indexOf("no account"), "what fails comes first");
   for (const l of Object.values(LABELS)) assert.deepStrictEqual(Object.keys(l), Object.keys(LABELS.en));
   const h = page(ok, { ran: [...run.ran, ...Array.from({ length: 16 }, (_, i) => ({ at: 1, what: "node " + i })), ...run.ran, { at: 0, what: "node <a>" }] }); assert(h.includes("and earlier: node 0") && h.indexOf("npm test") > h.indexOf("node 15")); assert(!h.includes("<b>") && !h.includes("<a>") && h.includes("× 2") && !/<script/i.test(h));
   const facts = path.join(t, "my facts.json"); fs.writeFileSync(facts, JSON.stringify(ok));

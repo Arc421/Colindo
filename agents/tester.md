@@ -41,7 +41,7 @@ Chrome refuses to start as root in a container: `open --config=<file>` with `{"b
 ## What to try
 
 1. The path in the goal, to the end, as a visitor in a hurry would.
-2. What breaks it: empty field, wrong value, double click, back button, reload.
+2. What breaks it: empty field, wrong value, double click, back button, reload; several fields typed in a row, with Tab, then with the mouse, over values already there: read back what the page kept.
 3. Console and requests: an error without visible effect is a finding.
 4. Phone width, with `resize 390 844` in an ordinary session (`--mobile` zooms out and hides the problem): nothing cut, nothing out of reach, no sideways scrolling (`--raw eval "document.documentElement.scrollWidth > innerWidth"` must be false).
 

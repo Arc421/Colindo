@@ -60,10 +60,14 @@ function known(word, cwd) {
 }
 const plain = (a, cwd) => WORDS.test(a) || (a.length <= 80 && /[.\\/]/.test(a) && !path.isAbsolute(a) && !/\s/.test(a) && fs.existsSync(path.resolve(cwd || ".", a)));
 
+const native = (f, win = process.platform === "win32") => win ? f.replace(/^\/([a-z])(?=\/|$)/i, "$1:") : f; // Git Bash says /c/Users
 function commandDid(command, ps, cwd, behind) {
+  const to = /^\s*(?:cd|Set-Location)\s+(?:"([^"$]+)"|'([^']+)'|([^\s;&|$"']+))\s*(?:&&|;|\n)/.exec(command), home = cwd || ".";
+  if (to) cwd = path.resolve(home, native(to[1] || to[2] || to[3])); // what follows happens there, often in a temporary folder
   const did = { edits: [], ran: "", weak: false }, bare = command.replace(/<<-?[ \t]*(["']?)([A-Za-z_]\w*)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2(?=\r?\n|$|\))/g, "$3").replace(/@(["'])\r?\n[\s\S]*?\r?\n\1@/g, "");
   behind = behind || /(?:^|[^&>])&(?![&>\d])/.test(bare.replace(/"[^"]*"|'[^']*'/g, ""));
-  const edit = (f) => { if (f && matters(f, cwd)) { did.edits.push(f); did.ran = ""; did.weak = false; } };
+  const own = (f) => !/\$/.test(f) && matters(to || /^\/[a-z]\//i.test(f) ? path.resolve(cwd || ".", native(f)) : f, home);
+  const edit = (f) => { if (f && own(f)) { did.edits.push(f); did.ran = ""; did.weak = false; } };
   for (const m of bare.matchAll(/(?:^|[^<>=&\d-])(?:\d?>>?)\s*(["']?)([^\s"'&|;<>()]+)\1/g)) edit(m[2]);
   for (const s of statements(command, ps)) {
     let w = s.w.slice();
@@ -75,7 +79,7 @@ function commandDid(command, ps, cwd, behind) {
     if (/^(?:tee|set-content|add-content|out-file)$/.test(name)) { args.filter((a) => !/^-/.test(a)).forEach(edit); continue; }
     if ((name === "sed" || name === "perl") && args.some((a) => /^-\w*i/.test(a))) { args.filter((a) => !/^-/.test(a)).forEach(edit); continue; }
     if (inline && WRITES.test(inline)) { // a script typed on the spot that rewrites files: it is the change, not its proof
-      const files = [...inline.matchAll(/["'`]([^"'`\n]+\.\w{1,6})["'`]/g)].map((m) => m[1]).filter((f) => matters(f, cwd));
+      const files = [...inline.matchAll(/["'`]([^"'`\n]+\.\w{1,6})["'`]/g)].map((m) => m[1]).filter(own);
       if (files.length) { files.forEach(edit); continue; }
     }
     if (/^(?:bash|sh|zsh|pwsh|powershell)$/.test(name) && inline && !s.doc.length) { const d = commandDid(inline, /^p/.test(name), cwd, behind); did.edits.push(...d.edits); did.weak = did.weak || d.weak; did.ran = d.ran || (d.edits.length ? "" : did.ran); continue; }
@@ -219,6 +223,10 @@ function test() { // node day.js --test
   }
   assert.strictEqual(commandDid(`node "${path.join(OWN, "scripts", "receipt.js")}"`, false, cwd).ran, "", "Colindo's own scripts");
   assert(commandDid("node --check a.js", false, cwd).weak && !commandDid("node a.js", false, cwd).weak);
+  // drafts in a temporary folder are not the project
+  const draft = fs.realpathSync.native(os.tmpdir()).replace(/\\/g, "/"); assert.strictEqual(native("/c/Users/a.js", true), "c:/Users/a.js"); assert.strictEqual(native("/c/Users", false), "/c/Users");
+  for (const c of [`cd "${draft}" && cat > t2.js <<'E'\nx\nE\nnode t2.js`, `cd ${draft}; echo x > t2.js`, "echo x > $M/live.js"]) assert.deepStrictEqual(commandDid(c, false, cwd).edits, [], c);
+  assert.deepStrictEqual(commandDid("cd . && echo x > a.js", false, cwd).edits, ["a.js"]);
   // nothing secret reaches the log
   for (const c of ["curl -H 'Authorization: Bearer abc' https://u:pw@x.io/k", "deploy --token s3cretvalue sk-abcdef0123456789abcdef", "mysql -phunter2 -u root db", "node login.js hunter2", "htpasswd admin S3cretPass", "redis-cli auth MyPass123", "deploy.sh 123456789:AAHdqTcv", "aws-put wJalrXUtnFEMI/K7MDENG/bPxRfiCY", "set-token ghp_abcdefghij12345", "deploy eyJhbGci.eyJzdWIi.abc123DEF456"]) assert(!/abc|pw|s3cret|hunter|MyPass|AAHd|wJal|ghp_|eyJ/i.test(commandDid(c, false, cwd).ran), c);
 
