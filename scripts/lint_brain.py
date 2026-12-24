@@ -23,7 +23,7 @@ TODO = re.compile(r"^- \[(a-faire|afaire|todo|to-do|à faire)\]", re.I)
 DATE_TEXT = re.compile(r"(\d{4})-(\d{2})-(\d{2})|\b(\d{1,2})/(\d{1,2})(?:/(\d{4}))?\b")  # shortcut: slash dates are read day/month, add a flag if a month/day brain appears
 OUTDATED = re.compile(r"\(remplac|obsol[eè]te|ne plus (utiliser|écrire)|\bannul[ée]e?s?\b"
                       r"|\((replaced|superseded)|\bobsolete\b|no longer (use|write)|\bcancell?ed\b", re.I)
-LINK = re.compile(r"\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]")
+LINK = re.compile(r"\[\[((?:(?!\[\[)[^\]|#])+)(?:[|#](?:(?!\[\[)[^\]])*)?\]\]")  # stops at the next [[ to stay linear
 RELATION = re.compile(r"^- ([a-z_]+) \[\[")
 HISTORY = ("## history", "## historique")
 
@@ -51,7 +51,7 @@ def rules(folder):
     """Types and vocabulary reread from the memory model note (the note is authoritative)."""
     types, old_types, vocab = list(DEFAULT_TYPES), [], set()
     found = [p for name in RULES_NOTES for p in sorted(folder.rglob(name))
-             if not any(part == "archive" or part.startswith(".") for part in p.relative_to(folder).parts)]
+             if p.is_file() and not any(part == "archive" or part.startswith(".") for part in p.relative_to(folder).parts)]
     if found:
         text = found[0].read_text(encoding="utf-8-sig", errors="replace")
         m = re.search(r"\[types\][^:]*:[^:]*:\s*([^.\n]+)", text)
@@ -101,15 +101,21 @@ def main():
     today = dt.date.fromisoformat(a.today) if a.today else dt.date.today()
     types, old_types, vocab = rules(root)
 
-    notes, archived = {}, set()
+    notes, archived, unreadable = {}, set(), {}
     for p in sorted(root.rglob("*.md")):
         rel = p.relative_to(root)
-        if any(part.startswith(".") for part in rel.parts):
+        if any(part.startswith(".") for part in rel.parts) or p.is_dir():
+            continue
+        try:
+            text, fm, body = read_note(p)
+        except OSError:
+            archived.add(norm(p.stem))  # it exists: a link to it is not dead
+            if rel.parts[0] != "archive":
+                unreadable[rel.with_suffix("").as_posix()] = [{"type": "unreadable_note"}]
             continue
         if rel.parts[0] == "archive":  # not checked, but a link to it is not dead
-            archived |= {norm(p.stem), norm(read_note(p)[1].get("title", ""))}
+            archived |= {norm(p.stem), norm(fm.get("title", ""))}
             continue
-        text, fm, body = read_note(p)
         notes[rel.with_suffix("").as_posix()] = {"path": p, "text": text, "fm": fm, "body": body}
 
     titles = {}
@@ -119,7 +125,7 @@ def main():
             titles.setdefault(key, set()).add(nid)
     redirects = {nid for nid, n in notes.items() if re.search(r"^- (redirige_vers|redirects_to) \[\[", n["body"], re.M)}
 
-    report, incoming = {}, {nid: 0 for nid in notes}
+    report, incoming = unreadable, {nid: 0 for nid in notes}
     outgoing = {}
     for nid, n in notes.items():
         issues = []

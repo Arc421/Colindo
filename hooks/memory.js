@@ -128,7 +128,8 @@ function output(e) {
   if (e.hook_event_name === "PreCompact") return GUIDE;
   if (e.hook_event_name !== "SessionStart" || e.source !== "compact") return "";
   if (!e.transcript_path || !fs.existsSync(e.transcript_path)) return NO_FILE; // chats in the Claude app: the conversation is not on this machine
-  return recall(reread(fs.readFileSync(e.transcript_path, "utf8").split("\n")), e.transcript_path);
+  let all; try { all = fs.readFileSync(e.transcript_path, "utf8"); } catch (_) { return NO_FILE; } // over about 500 MB it does not fit in one text
+  return recall(reread(all.split("\n")), e.transcript_path);
 }
 
 function test() { // node memory.js --test

@@ -1,7 +1,7 @@
 {
   "name": "colindo",
   "displayName": "Colindo",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "COntrol, Review & Memory for Agents. Install it and forget it: Claude asks before guessing, is sent back when it says done without trying, remembers your decisions after a compaction, and stops before a password leaves for GitHub. Small agents that load only what they need, an independent critic on Opus. /colindo:check asks whether it is really finished and gives a receipt, /colindo:night works alone while you sleep, /colindo:level turns it down or off.",
   "author": {
     "name": "Arthur Blanc",

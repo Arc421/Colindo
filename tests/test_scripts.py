@@ -3,7 +3,7 @@
 
 French fixtures are deliberate: the scripts must keep detecting French writing.
 """
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
@@ -58,6 +58,22 @@ def test_brain(tmp):
     assert "projets/histo" not in d["by_note"], d["by_note"].get("projets/histo")
 
 
+def test_brain_traps(tmp):
+    c = tmp / "brain"
+    (c / "folder.md").mkdir(parents=True)
+    write(c / "a.md", "[[b]] [[gone]] [[" * 2 + "[[" * 20000)
+    write(c / "b.md", "[[a|alias]]\n")
+    try:
+        (c / "gone.md").symlink_to(tmp / "nowhere")
+    except OSError:  # Windows without the symlink privilege
+        pass
+    start = time.time()
+    d = json.loads(run("lint_brain.py", str(c)).stdout)
+    assert time.time() - start < 10, "LINK regex is not linear"
+    assert d["notes"] == 2 and "dead_link" not in d["summary"], d["summary"]
+    assert not (c / "gone.md").is_symlink() or d["by_note"]["gone"] == [{"type": "unreadable_note"}], d["by_note"]
+
+
 def test_brain_english(tmp):
     c = tmp / "brain"
     write(c / "people/bob.md", "---\ntitle: Bob\ntype: person\npermalink: brain/people/bob\n---\n## Observations\n- [todo] call 2026-01-01\n"
@@ -76,7 +92,7 @@ def test_inventory(tmp):
     cfg = home / ".claude"
     write(cfg / "CLAUDE.md", "# Règles\nCRITICAL: ALWAYS think step by step.\nUtilise claude-sonnet-4-5 pour les sous-agents.\n@regles/absent.md\n")
     write(cfg / "settings.json", json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [
-        {"type": "command", "command": "commande-qui-nexiste-pas --x"}]}]}, "env": {"API_TOKEN": "sk-abcdefghijklmnopqrstuv"}}))
+        {"type": "command", "command": "commande-qui-nexiste-pas --x"}, "a string"]}, "another"]}, "env": {"API_TOKEN": "sk-abcdefghijklmnopqrstuv"}}))
     write(cfg / "skills/li-post/SKILL.md", "---\nname: li-post\ndescription: Post LinkedIn\n---\nCorps\n")
     p = cfg / "plugins/cache/m/linkedin/1.0.0"
     write(p / ".claude-plugin/plugin.json", json.dumps({"name": "linkedin", "version": "1.0.0"}))
@@ -107,6 +123,12 @@ def test_inventory(tmp):
     assert [h["event"] for h in lazy["hooks"]] == ["SubagentStart"], lazy["hooks"]
     assert lazy["skills"][0]["signals"]["old_models"] == [], "a study quotation is not a setting"
 
+
+
+def test_bad_current(tmp):
+    for bad in ("bad", "opus=x"):
+        r = subprocess.run([sys.executable, str(SCRIPTS / "inventory.py"), "--current", bad], capture_output=True, text=True)
+        assert r.returncode != 0 and r.stderr.startswith("usage:") and len(r.stderr.splitlines()) == 1, r.stderr
 
 
 def test_traps(tmp):
@@ -163,6 +185,10 @@ def test_model_watch(tmp):
     state.write_text('{"seen": ["Opus 5.5", "Haiku 5.5", "Opus 5"]}', encoding="utf-8")
     r = run("model_watch.py", "--source", str(page), "--state", str(state))
     assert "Opus 6" in r.stdout and "Opus 5.5" not in r.stdout, r.stdout
+    for damaged in ("", "[]", "{broken"):
+        state.write_text(damaged, encoding="utf-8")
+        assert run("model_watch.py", "--source", str(page), "--state", str(state)).stdout == ""
+        assert "Opus 6" in json.loads(state.read_text(encoding="utf-8"))["seen"], damaged
 
 
 def test_description(t):
@@ -173,7 +199,7 @@ def test_description(t):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as t:
-        for f in (test_brain, test_brain_english, test_inventory, test_traps, test_model_watch, test_description):
+        for f in (test_brain, test_brain_traps, test_brain_english, test_inventory, test_bad_current, test_traps, test_model_watch, test_description):
             d = Path(t) / f.__name__
             d.mkdir()
             f(d)

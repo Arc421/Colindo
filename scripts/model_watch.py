@@ -39,8 +39,10 @@ def main():
     if not models:
         sys.exit("model_watch: no model found, the page has changed shape")
     state = Path(a.state)
-    old = json.loads(state.read_text(encoding="utf-8")) if state.exists() else None
-    seen = None if old is None else set(old.get("seen", []))
+    try:
+        seen = set(json.loads(state.read_text(encoding="utf-8"))["seen"])
+    except (FileNotFoundError, ValueError, KeyError, TypeError):  # missing or damaged: first run again
+        seen = None
     new = [] if seen is None else [m for m in models if m not in seen]
     state.parent.mkdir(parents=True, exist_ok=True)
     state.write_text(json.dumps(dict(seen=sorted((seen or set()) | set(models))), ensure_ascii=False), encoding="utf-8")

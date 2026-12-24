@@ -74,6 +74,7 @@ function linkBrain(b) {
     throw new Error('expected {"kind":"mcp|plugin|folder","name":"…","how":"how to read and write it"}');
   if (b.how.length > HOW_MAX) throw new Error(`"how" is ${b.how.length} characters, ${HOW_MAX} at most: it is read at every session start`);
   const where = typeof b.path === "string" && b.path.trim();
+  if (where && b.kind === "folder" && !fs.existsSync(where.replace(/^~(?=$|[\\/])/, os.homedir()))) throw new Error(`${where} does not exist`);
   return save({ brain: { kind: b.kind, name: b.name.trim(), how: b.how.trim(), ...(where && { path: where }) } });
 }
 
@@ -249,7 +250,7 @@ function cli([cmd, ...rest]) {
   if (cmd === "level") { const l = v.toLowerCase(); if (!LEVELS.includes(l)) throw new Error("level: " + LEVELS.join(", ")); save({ level: l }); }
   else if (cmd === "language") { if (!v) throw new Error("language: a name, or auto"); save({ language: v.toLowerCase() === "auto" ? undefined : v.slice(0, 40) }); }
   else if (cmd === "browser-tests" && /^(on|off)$/.test(v)) save({ browserTests: v });
-  else if (cmd === "brain") linkBrain(JSON.parse(fs.readFileSync(0, "utf8")));
+  else if (cmd === "brain") linkBrain(JSON.parse(fs.readFileSync(0, "utf8").replace(/^\uFEFF/, "")));
   else if (cmd === "no-brain") save({ brain: undefined });
   else if (cmd === "uninstall") return console.log(uninstall(rest.filter((a) => !/^--(yes|backups)$/.test(a)).join(" "), rest.includes("--yes"), rest.includes("--backups")));
   else if (cmd === "taste") return console.log(JSON.stringify(taste(), null, 2));

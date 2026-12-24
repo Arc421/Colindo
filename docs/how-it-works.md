@@ -12,7 +12,7 @@ The details behind the [README](../README.md). For what it reads, keeps and send
 |---|---|---|---|
 | `colindo:worker` | Haiku, medium | files, shell, web | search, read, sort, simple writing |
 | `colindo:coder` | Sonnet, medium | files, shell | write or fix a part of the code |
-| `colindo:critic` | Opus, medium | read, shell | judge whether the result reaches the goal, without the reasoning |
+| `colindo:critic` | Opus, medium | read, shell, the tester for web pages | judge whether the result reaches the goal, without the reasoning |
 | `colindo:tester` | Sonnet, medium (Haiku for a simple check) | files, shell | use a web page like a visitor: clicks, forms, hidden errors, phone width |
 
 The critic can start the tester itself when the result has a web page. None of them has a connector or a skill. Night mode and `/colindo:check` add `colindo:checker` (Sonnet, effort high). The audit adds two, read-only: `colindo:audit-worker` (Haiku) and `colindo:audit-engineer` (Sonnet, effort high, with the web).
@@ -90,7 +90,7 @@ What is code, and does not depend on Claude's good will:
 <summary>What it does not do</summary>
 
 - Closing the lid, a power cut, a restart or a lost connection still stop the work. Open the same conversation again (`claude --continue`) and the plan comes back; say how long it has from now, since the time lost is not given back by itself. If the computer slept, the report says from when to when.
-- In a permission mode other than auto, what needs a yes is refused all night: it asks you to switch before starting. It never switches by itself.
+- In a permission mode that asks (default, accept edits, plan, don't ask), what needs a yes would be refused all night: it asks you to switch before starting. It never switches by itself.
 - The list of irreversible actions is a net, not a wall. It knows the common commands, not all of them: a script that pushes or sends by itself gets through, and so does a click in a browser. Claude Code's own permissions stay in charge.
 - A verdict is an agent's: it runs the proof, but can miss what nobody thought of. Hence the card where you approve the proofs.
 - The part of the week to keep is only watched where Claude Code gives the figure (terminal and desktop app, recent versions), and only between tasks. Waiting for a usage limit to reset is Claude Code's own feature: three times at most.
@@ -137,7 +137,7 @@ To be checked, a push must be a plain `git push` on its own line. Commit and pus
 - Uploads other than a push: `gh gist`, `gh release`, an API.
 - The inside of binary files, archives and submodules.
 - A secret under a name that does not say so. Apart from well-known tokens (GitHub, AWS, Stripe…), Colindo goes by the name next to the value (`password`, `wifi_psk`, `api_key`, `secret`…): a password called `x`, or alone in a table, goes through.
-- Values that are too plain: passwords under 8 characters, or made of letters only outside `.env` and Arduino or C code; API keys under 16 characters; encoded secrets; anything that looks like a placeholder ("example", "xxxx").
+- Values that are too plain: passwords under 8 characters, or made of letters only outside `.env` and Arduino or C code; API keys under 16 characters, or 20 under a name that does not say "key", unless they mix several kinds of characters (then 12); encoded secrets; anything that looks like a placeholder ("example", "xxxx").
 - In documentation, examples, tests, lock and minified files, it only flags private keys and tokens of a known shape, to avoid false alarms. Test keys in a library will still make it ask.
 
 It is a safety net, not a guarantee: keep GitHub's own secret scanning on.
@@ -163,7 +163,7 @@ A command or a connector returns more than 16,000 characters? The full output go
 
 <picture>
   <source media="(max-width: 600px)" srcset="../assets/measures-mobile.svg">
-  <img src="../assets/measures.svg" width="880" alt="Tokens per agent. At startup: Explore 87,385, Colindo's worker 16,307, 81% less. The same question: 114,477 against 45,334, 60% less. Six right answers out of six.">
+  <img src="../assets/measures.svg" width="880" alt="Tokens per agent. At startup: Explore 87,385, Colindo's worker 16,307, 81% less. The same question: 114,477 against 45,334, 60% less. Six runs, five right answers out of five in each.">
 </picture>
 
 It started with a bill: on 15 December 2026, one user's sessions had started 152 sub-agents in two days, at about 88,000 tokens each before any useful work.

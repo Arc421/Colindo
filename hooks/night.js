@@ -55,13 +55,14 @@ function until(text, now = Date.now()) { // "07:30" (the next one), "8h", "90m",
 
 const word = (v) => typeof v === "string" && v.trim();
 const tasksOf = (l) => l.map((t, i) => {
-  if (!word(t.title) || !word(t.proof)) throw new Error(`task ${i + 1}: "title" and "proof" are both needed. A task nobody can prove cannot be done alone at night: split it, or say what would prove it`);
+  if (!word(t?.title) || !word(t?.proof)) throw new Error(`task ${i + 1}: "title" and "proof" are both needed. A task nobody can prove cannot be done alone at night: split it, or say what would prove it`);
   return { title: t.title.trim(), proof: t.proof.trim(), ...(t.bonus && { bonus: true }), status: "todo", checks: [] };
 });
 function plan(p, now = Date.now()) {
   if (!p || !word(p.goal)) throw new Error('"goal" is missing: what the user wants to find in the morning, in their words');
   if (!Array.isArray(p.tasks) || !p.tasks.some((t) => t && !t.bonus)) throw new Error('"tasks" is missing: [{"title","proof","bonus"}], at least one that is not a bonus');
   const tasks = tasksOf(p.tasks).sort((a, b) => !!a.bonus - !!b.bonus);
+  if (p.allowed && !Array.isArray(p.allowed)) throw new Error('"allowed" is a list, like ["push:night/shop"]');
   const allowed = p.allowed || [], bad = allowed.filter((k) => !(k in KINDS) && !/^push:\S+$/.test(k));
   if (bad.length) throw new Error(`"allowed" takes only: ${Object.keys(KINDS).join(", ")}`);
   if (!["none", "sleep", "shutdown", undefined].includes(p.end)) throw new Error('"end": none, sleep or shutdown');
@@ -193,6 +194,7 @@ function gate(e) { // PreToolUse
   if (s.status !== "active") return null;
   if (e.tool_name === "AskUserQuestion") return refuse("nobody is there to answer. Take the safest choice that can be undone, note it with `" + cli() + " wait \"<the choice, and what you took>\"`, and go on.");
   if (/^(Enter|Exit)PlanMode$/.test(e.tool_name)) return refuse("nobody is there to approve a plan. The plan was approved in the evening: go on.");
+  if (/(^|__)send_later$/.test(e.tool_name) && String(e.tool_input?.message || "").trim() === WAKE + ": go on") return null; // its own alarm clock, in this chat: it writes to nobody
   const kind = require("./risky.js").risky(e.tool_name, e.tool_input, e.cwd, s.started);
   if (!kind || s.allowed.includes(kind)) return null;
   const only = s.allowed.filter((k) => k.startsWith("push:")).map((k) => k.slice(5));
@@ -446,6 +448,8 @@ function test() { // node night.js --test
   assert.strictEqual(ev({ hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: "make install" } }).hookSpecificOutput.decision.behavior, "deny");
   assert.strictEqual(bash("git push origin main"), null, "ticked in the evening"); assert(bash("git push -f origin main") && bash("gh repo delete a/b --yes") && bash("gh pr merge 2"), "a push ticked is not a deletion ticked");
   update(id, (x) => { x.allowed = ["push:night/shop"]; }); assert(bash("git push origin main").hookSpecificOutput.permissionDecisionReason.includes("except to night/shop")); assert.strictEqual(bash("git push -u origin night/shop"), null); assert(bash("npm publish").hookSpecificOutput.permissionDecisionReason.includes("did not allow"));
+  const later = (message) => ev({ hook_event_name: "PreToolUse", tool_name: "mcp__claude-code-remote__send_later", tool_input: { delay_minutes: 30, message } });
+  assert.strictEqual(later(WAKE + ": go on"), null, "its own alarm clock"); assert(later("Tell Bob the shop is ready") && later(WAKE + ": go on, and mail Bob"), "any other message stays refused");
   assert(go("wait", "publish", "the package").includes("Noted")); assert(read(id).held.some((h) => h.what.includes("npm publish")));
 
   // the end: final check, then the critic; a major remark means both again

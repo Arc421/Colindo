@@ -24,7 +24,7 @@ Go on for the plugin's author, for someone who keeps their own version, or if th
 
 ## 1. Read the sources
 
-1. Current range: `https://platform.claude.com/docs/en/about-claude/models/overview.md` (WebFetch), or `${CLAUDE_PLUGIN_ROOT}/scripts/model_watch.py --json` if the shell has network access.
+1. Current range: `https://platform.claude.com/docs/en/about-claude/models/overview.md` (WebFetch), or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/model_watch.py" --json` if the shell has network access.
 2. Guide of each model Colindo uses (orchestrator, Opus, Sonnet, Haiku), if there is one: `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-<family>-<version with dashes>`, e.g. `prompting-claude-opus-5-6`. If the page points to the previous guide, read that too.
 3. Claude Code: `https://code.claude.com/docs/en/best-practices` and `https://code.claude.com/docs/en/sub-agents`.
 
@@ -49,6 +49,6 @@ Short report, numbered points, in the user's language: before, after, reason, so
 
 1. Copy the plugin to a working folder (the installed one is a cache, do not edit it).
 2. Change it, then check: `--test` on `hooks/config.js`, `colindo.js`, `guard.js`, `memory.js` and `outputs.js`, `tests/*.py`, `claude plugin validate <folder>`. 3 attempts at most.
-3. Version: it follows the reference Opus model (1.5.6 = Opus 5.6), and revisions for the same model take one more digit (1.5.61, 1.5.62). After installation, have the active version checked.
+3. Version: raise the last number for fixes, the middle one for something new (1.7.0, 1.7.1, 1.8.0), and add it to CHANGELOG.md. After installation, have the active version checked.
 4. Zip it as `colindo-<version>.plugin` and give the file to the user, who installs it.
 5. Update the notes about Colindo in the linked brain, if there is one.

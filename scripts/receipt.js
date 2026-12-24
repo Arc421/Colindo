@@ -29,8 +29,8 @@ function check(f) {
   if (!text(f.title) || !text(f.result)) bad('"title" and "result" are both needed');
   if (!Array.isArray(f.notTested)) bad('"notTested" is needed: say what was not tried, [] when there is really nothing');
   if (!list("tested").length && !f.notTested.length) bad('nothing tried and nothing left out: one of "tested" and "notTested" has to say something');
-  for (const t of list("tested")) if (!text(t.what) || !text(t.how) || typeof t.ok !== "boolean") bad('each "tested" has "what", "how" (what was done and what came out) and "ok" (true or false)');
-  for (const t of f.notTested) if (!text(t.what) || !text(t.why)) bad('each "notTested" has "what" and "why"');
+  for (const t of list("tested")) if (!text(t?.what) || !text(t?.how) || typeof t.ok !== "boolean") bad('each "tested" has "what", "how" (what was done and what came out) and "ok" (true or false)');
+  for (const t of f.notTested) if (!text(t?.what) || !text(t?.why)) bad('each "notTested" has "what" and "why"');
   for (const k of ["fixed", "try", "images"]) if (list(k).some((x) => !text(x))) bad(`"${k}" is a list of texts`);
   return f;
 }
@@ -48,6 +48,7 @@ function page(f, log = {}, now = new Date()) {
     const type = TYPES[path.extname(p).toLowerCase()];
     if (!type) throw new Error(`${p}: an image is a png, jpg, webp or gif`);
     const b = fs.readFileSync(p);
+    if (!b.length) throw new Error(`${p}: empty file`);
     if (b.length > HEAVIEST) throw new Error(`${p}: ${cfg.size(b.length)}, 3 MB at most`);
     return `<img alt="" src="data:image/${type};base64,${b.toString("base64")}">`;
   }).join("");

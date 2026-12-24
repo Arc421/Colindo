@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.1 (beta), 2026-12
+
+Found by giving 1.7.0 to agents that had never seen it.
+
+- Guard: a password without quotes that holds a `#` (`password: hunt#...`) went through in `.yml`, `.ini` and `.properties` files. It is now stopped.
+- Night mode: its own lock refused the wake-up that its instructions ask for in cloud chats. That one message goes through; any other is still refused.
+- Clear messages instead of raw errors for a damaged plan, receipt, brain folder, settings file or state file.
+- Privacy and documentation: a dozen sentences made exact.
+
 ## 1.7.0 (beta), 2026-12
 
 Install it, and that is all.

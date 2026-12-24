@@ -4,7 +4,7 @@
 
 **Claude does the work. Colindo makes sure it is done, checked, and not forgotten.**
 
-A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.7.0` · [MIT](LICENSE) · tested on Linux, Windows and macOS · [colindo.arc421.fr](https://colindo.arc421.fr)
+A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.7.1` · [MIT](LICENSE) · tested on Linux, Windows and macOS · [colindo.arc421.fr](https://colindo.arc421.fr)
 
 ## In short
 
@@ -43,7 +43,7 @@ Something wrong? `/colindo:doctor` says what, and how to fix it. Changed your mi
 
 On the work just done, or on any project, even one made long before Colindo. A fresh agent, who knows the goal and not how the work was made, uses it and tries to break it. Work of the day: what is wrong gets fixed, then checked again. Older work: you get the list, and nothing is touched without your yes.
 
-It ends with a receipt, a page you can keep, print or send to a client. It says what was tried and how, what was not and why, and it carries a list that Claude does not write: the programs that really ran, noted by Colindo as they went by. Nobody chooses its title either: if nothing was seen running, or if the last run failed, it reads "Done, says Claude". Big work gets its receipt without asking.
+It ends with a receipt, a page you can keep, print or send to a client. It says what was tried and how, what was not and why, and it carries a list that Claude does not write: the programs that really ran, noted by Colindo as they went by. Nobody chooses its title either: if nothing was seen running, or only a build, or if the last run failed, it reads "Done, says Claude". Big work gets its receipt without asking.
 
 ## Night mode
 
@@ -60,7 +60,7 @@ Finish the whole app tonight, I am going to bed
 
 What cannot be undone (push, put online, send, delete, pay) waits for the morning, unless you ticked it before leaving. It knows the common commands, not all of them. [The locks, and what they miss](docs/how-it-works.md#night-mode).
 
-**It comes from a real night.** On 23 December 2026, Claude was left with a 3D house to improve. It worked 13 hours, the last ten without anyone. An export had failed without a word: it noticed, and fixed it. That was the same method, given by hand, before it became a mode of Colindo.
+**It comes from a real night.** In the night of 23 to 24 December 2026, Claude was left with a 3D house to improve. It worked 13 hours, the last ten without anyone. An export had failed without a word: it noticed, and fixed it. That was the same method, given by hand, before it became a mode of Colindo.
 
 It starts by itself at levels `full` and `strict` when you say you are leaving, or with `/colindo:night`. It needs auto mode and the charger. It is new: start with a couple of hours.
 
@@ -101,7 +101,7 @@ The level holds for every session on your machine. Where your version of Claude 
 
 ![The same hand held out above four rings of steel, copper, black and pale gold, floating in a circle](assets/agents.png)
 
-**Four agents that load only what they need.** `colindo:worker` (Haiku) searches and sorts, `colindo:coder` (Sonnet) writes code, `colindo:tester` (Sonnet) uses a web page in a headless browser, `colindo:critic` (Opus) judges the result against the goal, with nothing else in hand. A fifth, `colindo:checker` (Sonnet), tries to prove that finished work is not, for `/colindo:check` and at night.
+**Four agents that load only what they need.** `colindo:worker` (Haiku) searches and sorts, `colindo:coder` (Sonnet) writes code, `colindo:tester` (Sonnet) uses a web page in a headless browser, `colindo:critic` (Opus) judges the result against the goal, without the reasoning (it may call the tester for a web page). A fifth, `colindo:checker` (Sonnet), tries to prove that finished work is not, for `/colindo:check` and at night.
 
 | Measured on 22 December 2026 | Without | With |
 |---|---|---|
@@ -112,7 +112,7 @@ Same model, same right answers, on one account with many connectors: with few, t
 
 **It stays out of the way.** Below `strict`, it refuses nothing another plugin starts. One exception, at every level but `off`: a push must be a plain `git push`, so that it can be read before it leaves.
 
-**No telemetry, no dependency, readable code.** Plain Node and Python, each hook with its own self-check. What it reads, keeps and sends is in [PRIVACY.md](PRIVACY.md). Read it: long outputs are kept for at least 7 days, on your machine only, secrets included if there were any.
+**No telemetry, no dependency, readable code.** Plain Node and Python (the level band is a small TypeScript file), each hook with its own self-check. What it reads, keeps and sends is in [PRIVACY.md](PRIVACY.md). Read it: long outputs are kept for at least 7 days, on your machine only, secrets included if there were any.
 
 **What goes online, besides your conversation with Claude:** `git ls-remote` to your own remote before a push; your search words and the downloads when it looks for images (the five sites named at the end of this page); Anthropic's public model page during an audit or an update; and the pages Claude opens to read documentation or to test your site. Nothing goes to the author.
 

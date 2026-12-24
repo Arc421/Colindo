@@ -18,6 +18,7 @@ The brain is wherever the user keeps lasting facts: an MCP server, a plugin or a
 | `to_split` (more than 10 observations) | REPAIR: split into linked notes (`contains` / `part_of`, with the brain's own verbs) |
 | `relation_outside_vocabulary` | REPAIR with the closest verb in the vocabulary, or propose adding the verb to the memory model note if none fits |
 | `unknown_type`, `old_type`, `no_frontmatter`, `incomplete_frontmatter`, `no_observations`, `no_relations` | REPAIR to the format |
+| `unreadable_note` | REPAIR or remove the entry |
 | `dead_link` | REPAIR (right title) or remove the link |
 | `link_to_redirect` | REPAIR: point to the target note |
 | `duplicate_title` | MERGE into the most complete one; the other becomes a one-line redirect |

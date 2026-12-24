@@ -235,11 +235,13 @@ def check_command(cmd, plugin_root):
 
 def hooks_of(config, source, plugin_root=None):
     res = []
-    for event, groups in (config or {}).items():
+    for event, groups in config.items() if isinstance(config, dict) else []:
         if not isinstance(groups, list):
             continue
         for g in groups:
-            for h in (g or {}).get("hooks", []) or []:
+            for h in (g.get("hooks") or []) if isinstance(g, dict) else []:
+                if not isinstance(h, dict):  # malformed entry: skip it, keep the rest
+                    continue
                 cmd = h.get("command", "")
                 if h.get("args"):
                     cmd = " ".join([cmd] + [f'"{a}"' for a in h["args"]])
@@ -305,9 +307,12 @@ def main():
     ap.add_argument("--depth", type=int, default=6)
     a = ap.parse_args()
     current = dict(CURRENT)
-    for paire in filter(None, a.current.split(",")):
-        k, v = paire.split("=")
-        current[k.strip().lower()] = float(v)
+    try:
+        for paire in filter(None, a.current.split(",")):
+            k, v = paire.split("=")
+            current[k.strip().lower()] = float(v)
+    except ValueError:
+        sys.exit("usage: inventory.py --current opus=5.5,sonnet=5.5 (got %r)" % a.current)
 
     home = Path.home()
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")

@@ -116,10 +116,10 @@ const GUESSES = [
     (m) => !/^(password|passwd|pass|pwd|secret|token|user|root|admin|postgres|mysql|guest|\*+|x+)$|^[a-z]+$|^[$<{%]|\$\{|%s/i.test(m[1]) && !/^(localhost|127\.|0\.0\.0\.0|\[)/i.test(m[2])],
   ["JWT", /(?:token|secret|key|jwt|auth|bearer|passw|credential|cookie)[\w-]{0,30}["'`]?\]?\s*(?::=|=>|[:=])\s*["'`]?(?:Bearer )?eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]{8,}/i],
 ];
-const BARE = re("^\\s*(?:export\\s+|-\\s+)?[\\w.-]{0,60}?", NAME, "\\s*[:=]\\s*()([^\\s\"'`#]{12,200})(?:\\s+#.*)?\\s*$"); // config files only
+const BARE = re("^\\s*(?:export\\s+|-\\s+)?[\\w.-]{0,60}?", NAME, "\\s*[:=]\\s*()([^\\s\"'`#][^\\s\"'`]{11,199})(?:\\s+#.*)?\\s*$"); // config files only
 
 // The same without quotes, in config files.
-const BARE_PASS = re("(?<=^\\s*(?:(?:export|ENV|ARG|-)\\s+)?[\\w.-]{0,60})", PASS, "\\s*[:=]\\s*()([^\\s\"'`#]{8,200})(?=(?:\\s+#.*)?\\s*$)");
+const BARE_PASS = re("(?<=^\\s*(?:(?:export|ENV|ARG|-)\\s+)?[\\w.-]{0,60})", PASS, "\\s*[:=]\\s*()([^\\s\"'`#][^\\s\"'`]{7,199})(?=(?:\\s+#.*)?\\s*$)");
 
 // In a .env file any value under a secret-like name counts, plain words too.
 function envValue(line) {
@@ -825,13 +825,14 @@ async function test() {
   const K = "password or key written in clear", bot = j(Buffer.from("123456789012345678").toString("base64"), ".GaB1c2.", r.slice(0, 30));
   const more = [
     ["a.md", j("ai", "o_", r.slice(0, 28)), "Adafruit IO key"], ["a.md", bot, "Discord bot token"],
-    ["a.ino", j('#define WIFI_P', 'W "soleil', '42"')], ["a.js", j('const wifiP', 'w = "Maison', '33!";')], ["a.yml", j("mqtt_p", "w: Maison", "33!")], [".env", j("DB_P", "W=soleil", "bleu"), "value in an environment file"],
+    ["a.ino", j('#define WIFI_P', 'W "soleil', '42"')], ["a.js", j('const wifiP', 'w = "Maison', '33!";')], ["a.yml", j("mqtt_p", "w: Maison", "33!")], ["b.yml", j("db_passw", "ord: hunt", "er#42!x  # prod")], ["app.ini", j("api_k", "ey = a1b2#c3d4", "e5f6g7h8")], [".env", j("DB_P", "W=soleil", "bleu"), "value in an environment file"],
     ["a.ino", j('#define WIFI_K', 'EY "soleil', '42"')], ["a.js", j('wifiK', 'ey: "Maison', '33!",')], ["a.py", j('wlan_k', 'ey = "Maison', '33!"')], ["a.h", j('const char* NETWORK_K', 'EY = "soleil', 'bleu";')],
     ["a.ino", j('WiFi.beg', 'in(F("home"), F("soleil', 'bleu"));')], ["a.ino", j('client.con', 'nect("id", "user", "soleil', 'bleu");')], ["a.cpp", j('if (mqttClient.con', 'nect(id.c_str(), mqttUser, "Maison', '33!")) {')],
     ["a.ino", j('const char * myWriteAPIK', 'ey = "A1B2C3D4', 'E5F6G7H8";')], ["a.js", j('apik', 'ey: "a1b2c3d4', 'e5f6g7h8",')], ["a.py", j('AUTH_TO', 'KEN = "a1b2c3d4', 'e5f6g7h8"')], ["a.py", j('JWT_SEC', 'RET = "a1b2c3', 'd4e5f6"')],
     ["a.js", j('clientSec', 'ret: "a1b2c3', 'd4e5f6",')], ["a.ino", j('char au', 'th[] = "a1b2c3d4', 'e5f6g7h8";')], ["a.yml", j("api_k", "ey: a1b2c3d4", "e5f6g7h8")],
   ];
   for (const [f, c, k = K] of more) assert.strictEqual(secretIn(c, f), k, f + ": " + c);
+  mute("a.yml", ['token_color: #ff00aa11bb22', 'password: # set it in the vault, not here', 'secret: #a1b2c3d4e5f6g7h8']);
   mute("a.ino", [j('client.con', 'nect("id", willTopic, 1, true, "offline-now");'), 'byte pw = 3; const char* newPw = "Maison33!";']);
   mute("a.js", ['primaryKey: "user_id_2024"', 'key: "a1b2c3d4e5f6g7h8",', j('api_k', 'ey_id: "a1b2c3d4e5f6g7h8"'), j('to', 'kenHash: "a1b2c3d4e5f6g7h8"'), j('apiK', 'eyVersion: "a1b2c3d4e5f6g7h8"'), j('to', 'ken: "a1b2c3d4e5f6g7h8"'), j('db.con', 'nect("id", "user", "soleilbleu")')]);
   for (const long of ["password".repeat(20000), "password".repeat(300000), 'password="'.repeat(20000)]) {

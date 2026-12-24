@@ -6,7 +6,7 @@ What Claude reads, including what Colindo hands to it, is part of your conversat
 
 ## What it reads
 
-- **Your messages**: to spot the `/colindo:level` command and requests that hold several tasks, ask for something to be made, or leave Claude alone for the night. Not stored by Colindo.
+- **Your messages**: to spot the `/colindo:level` command and requests that hold several tasks, ask for something to be made, or leave Claude alone for the night. Not stored by Colindo, except what you agree on for a night: its goal, its details and what waits for you.
 - **Agent calls**, and the settings at the top of your own agent files: to check them.
 - **Shell commands**: to spot a `git push`. Before one, it reads your git settings and what would be sent (commits, tags, Git LFS files).
 - **Every shell command and connector call during a night** (`/colindo:night`): to refuse what you did not allow. The ones refused are noted for the report.
@@ -31,7 +31,7 @@ What Claude reads, including what Colindo hands to it, is part of your conversat
 | **Large outputs, in full and as is** | plugin data folder, `outputs/` | see below |
 | Date and size of each reduced output | plugin data folder, `outputs/report.tsv` | until you delete it |
 | Models already known, audit reports and inventories | plugin data folder | until you delete them |
-| Models seen, written when you adapt Colindo to a new model | `~/.claude/colindo/models-seen.json` | until you delete it |
+| Models seen, written when you adapt Colindo to a new model or run the audit | `models-seen.json` and `models-audited.txt`, in the plugin's data folder (`~/.claude/colindo` if the script is run by hand) | until you delete it |
 | Backups made before an audit changes a file: **they can contain secrets** | `~/.claude/backups/colindo-audit-*`, `*.bak-colindo-audit-*` next to the file | until you delete them |
 
 **Kept outputs can contain passwords, keys or personal data**, if the command or connector printed them. They are readable by your user account only (on macOS and Linux). A session's folder is removed once it has received nothing for 7 days, the next time a session starts or resumes, or at the next large output. If you stop using Claude Code, they stay.
@@ -53,7 +53,7 @@ Besides your conversation with Claude:
 - **Model list** (audit, adapting to a new model): a download of Anthropic's public models page.
 - **Skills that make Claude go online**: documentation and guides (`docs`, `better-prompt`, `update`, `audit`), your own sites (`taste`), the page under test (`test`), web search by agents. `test` can install `playwright-cli` from npm and download a browser, and asks first.
 
-The level band above the prompt only reads local files, and writes the last known plan usage.
+The level band above the prompt reads local files, writes the last known plan usage, and saves the level when you change it there.
 
 ## Delete everything
 
