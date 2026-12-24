@@ -15,7 +15,7 @@ You ask Claude for something. With Colindo at level `full`, it:
 - **remembers** your decisions when a long conversation gets summarised;
 - **stops before a leak**: a password or a huge file about to go to GitHub, and you are asked first;
 - **spends less**, by sending the right small agent instead of one that loads everything;
-- **works while you sleep**, and has every task proved by an agent that did not do it.
+- **works while you sleep**, and has every task proved by an agent that did not do it ([night mode](#night-mode)).
 
 You write as usual. There is no command to learn.
 
@@ -34,7 +34,24 @@ The first time you ask for some work, Colindo shows one card: how much do you wa
 
 Something wrong? `/colindo:doctor` says what, and how to fix it. Changed your mind? `/colindo:uninstall` lists what it stored, and removes it on your yes.
 
-## Four things to try, at level `full`
+## Night mode
+
+```text
+Finish the whole app tonight, I am going to bed
+```
+
+1. **Before you leave**, it asks everything it would have asked at 3 a.m., then shows each task with what will prove it. You say yes, and go.
+2. **While you sleep**, it works alone and keeps the computer awake. If it stops halfway, it is sent back to work, and nobody is asked anything.
+3. **After each task**, a fresh agent, who never saw how the work was done, tries to prove it wrong. No proof, not done.
+4. **In the morning**, you read what is finished, what is not, what waits for your yes, and how to try it.
+
+What cannot be undone (push, put online, send, delete, pay) waits for the morning, unless you ticked it before leaving. It knows the common commands, not all of them. [The locks, and what they miss](docs/how-it-works.md#night-mode).
+
+**It comes from a real night.** On 23 December 2026, Claude was left with a 3D house to improve. It worked 13 hours, the last ten without anyone. An export had failed without a word: it noticed, and fixed it. That was the same method, given by hand, before it became a mode of Colindo.
+
+It starts by itself at levels `full` and `strict` when you say you are leaving, or with `/colindo:night`. It needs auto mode and the charger. It is new: start with a couple of hours.
+
+## Three things to try, at level `full`
 
 ```text
 Make me a landing page for my bakery
@@ -52,11 +69,6 @@ It writes a note the other side can pick up without asking you anything again.
 Push this to GitHub
 ```
 If a password is hiding in there, you hear about it before GitHub does.
-
-```text
-Finish the whole app tonight, I am going to bed
-```
-It asks everything first, and shows you each task with what will prove it. You say yes, and leave. Then it works alone, one line per task, keeps the computer awake, and refuses to stop halfway. What cannot be undone, it does only if you ticked it. A task counts as done when a fresh agent has proved it. In the morning: what is finished, what is not, and how to try it. It needs auto mode and the charger. Night mode is new: start with a short one.
 
 ## Choose how much it does
 
@@ -76,7 +88,7 @@ The level holds for every session on your machine. Where your version of Claude 
 
 ![The same hand held out above four rings of steel, copper, black and pale gold, floating in a circle](assets/agents.png)
 
-**Four agents that load only what they need.** `colindo:worker` (Haiku) searches and sorts, `colindo:coder` (Sonnet) writes code, `colindo:tester` (Sonnet) uses a web page in a headless browser, `colindo:critic` (Opus) judges the result against the goal, with nothing else in hand.
+**Four agents that load only what they need.** `colindo:worker` (Haiku) searches and sorts, `colindo:coder` (Sonnet) writes code, `colindo:tester` (Sonnet) uses a web page in a headless browser, `colindo:critic` (Opus) judges the result against the goal, with nothing else in hand. A fifth, `colindo:checker` (Sonnet), only works at night.
 
 | Measured on 22 December 2026 | Without | With |
 |---|---|---|
