@@ -24,7 +24,7 @@ Go on for the plugin's author, for someone who keeps their own version, or if th
 
 ## 1. Read the sources
 
-1. Current range: `https://platform.claude.com/docs/en/about-claude/models/overview.md` (WebFetch), or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/model_watch.py" --json` if the shell has network access.
+1. Current range: `https://platform.claude.com/docs/en/about-claude/models/overview.md` (WebFetch), or `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/model_watch.py" --json --state "${CLAUDE_PLUGIN_DATA}/models-seen.json"` if the shell has network access.
 2. Guide of each model Colindo uses (orchestrator, Opus, Sonnet, Haiku), if there is one: `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-<family>-<version with dashes>`, e.g. `prompting-claude-opus-5-6`. If the page points to the previous guide, read that too.
 3. Claude Code: `https://code.claude.com/docs/en/best-practices` and `https://code.claude.com/docs/en/sub-agents`.
 

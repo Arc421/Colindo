@@ -96,7 +96,7 @@ ${part(L.seen, saw)}
 function receipt(args, id = process.env.CLAUDE_CODE_SESSION_ID) {
   const at = args.indexOf("--out"), out = at >= 0 ? args.splice(at, 2)[1] : "", from = args.join(" ");
   if (!from) return HELP;
-  const f = check(JSON.parse(fs.readFileSync(from, "utf8").replace(/^\uFEFF/, "")));
+  const f = check(cfg.json(fs.readFileSync(from, "utf8"), from));
   const seen = id && cfg.atLeast({ cwd: process.cwd() }, "full") ? day.state(id) : undefined, html = page(f, seen);
   const slug = f.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40) || "work";
   let file = out && path.resolve(out);

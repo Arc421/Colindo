@@ -12,7 +12,9 @@ const DAYS = 30, HOW_MAX = 700;
 const dir = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"), "colindo");
 const file = () => path.join(dir(), "config.json");
 
-const parse = () => JSON.parse(fs.readFileSync(file(), "utf8").replace(/^\uFEFF/, "")); // some Windows editors add this mark
+// The mark that some Windows editors add is removed. Unreadable: say which text, the parser's words mean nothing to a user.
+const json = (text, name) => { try { return JSON.parse(text.replace(/^\uFEFF/, "")); } catch (_) { throw new Error(`${name} is ${text.trim() ? "damaged (not valid JSON)" : "empty"}. Fix it or move it away, then try again`); } };
+const parse = () => json(fs.readFileSync(file(), "utf8"), file());
 const damaged = () => { try { if (fs.existsSync(file())) parse(); return false; } catch (_) { return true; } };
 
 function read() {
@@ -80,6 +82,7 @@ function linkBrain(b) {
 
 function createBrain(folder) {
   const d = path.resolve(String(folder || path.join(os.homedir(), "colindo-brain")).replace(/^~(?=$|[\\/])/, os.homedir()));
+  if (fs.existsSync(d) && !fs.statSync(d).isDirectory()) throw new Error(`${d} is a file, not a folder: pick another place`);
   if (fs.existsSync(d) && fs.readdirSync(d).length) throw new Error(`${d} is not empty: link it instead (colindo:brain skill), or pick another folder`);
   for (const s of ["projects", "people"]) fs.mkdirSync(path.join(d, s), { recursive: true });
   const day = new Date().toLocaleDateString("sv"); // local date, YYYY-MM-DD
@@ -194,7 +197,7 @@ function uninstall(data, yes, backups) {
   return out.join("\n");
 }
 
-module.exports = { LEVELS, DAYS, dir, file, read, save, level, atLeast, damaged, noColindo, note, stats, purge, linkBrain, createBrain, log, dataDirs, brainFolders, size, uninstall };
+module.exports = { LEVELS, DAYS, dir, file, json, read, save, level, atLeast, damaged, noColindo, note, stats, purge, linkBrain, createBrain, log, dataDirs, brainFolders, size, uninstall };
 
 function test() { // node config.js --test
   const assert = require("assert"), t = fs.mkdtempSync(path.join(os.tmpdir(), "cfg-"));
@@ -235,7 +238,7 @@ function test() { // node config.js --test
   fs.writeFileSync(file(), "{broken"); put(path.join(dir(), "taste", "b.md")); uninstall(data, true); assert(fs.existsSync(file()) && fs.existsSync(path.join(dir(), "taste", "b.md")), "damaged settings: kept");
   put(path.join(u, "plugins", "data", "colindo-x", "models-audited.txt")); assert.strictEqual(dataDirs("${CLAUDE_PLUGIN_DATA}").length, 1, "found without the variable");
   process.env.CLAUDE_CONFIG_DIR = t;
-  fs.writeFileSync(file(), "{broken"); assert.throws(() => save({ level: "low" })); assert.strictEqual(fs.readFileSync(file(), "utf8"), "{broken"); assert.strictEqual(level(), "full");
+  fs.writeFileSync(file(), "{broken"); assert.throws(() => save({ level: "low" }), (e) => e.message.includes(file()) && /damaged/.test(e.message)); assert.strictEqual(fs.readFileSync(file(), "utf8"), "{broken"); assert.throws(() => json(" ", "x"), /x is empty/); assert.strictEqual(level(), "full");
   // what the skills read: one line for a change, the level really in force for "show"
   const run = (args, env) => require("child_process").execFileSync(process.execPath, [__filename, ...args], { encoding: "utf8", cwd: t, env: { ...process.env, CLAUDE_CONFIG_DIR: path.join(t, "cli"), CLAUDE_CODE_REMOTE: "", ...env } }).trim();
   let shown = JSON.parse(run(["show"])); assert(shown.level === "full" && !shown.levelChosen && shown.language.startsWith("auto"));
@@ -250,7 +253,7 @@ function cli([cmd, ...rest]) {
   if (cmd === "level") { const l = v.toLowerCase(); if (!LEVELS.includes(l)) throw new Error("level: " + LEVELS.join(", ")); save({ level: l }); }
   else if (cmd === "language") { if (!v) throw new Error("language: a name, or auto"); save({ language: v.toLowerCase() === "auto" ? undefined : v.slice(0, 40) }); }
   else if (cmd === "browser-tests" && /^(on|off)$/.test(v)) save({ browserTests: v });
-  else if (cmd === "brain") linkBrain(JSON.parse(fs.readFileSync(0, "utf8").replace(/^\uFEFF/, "")));
+  else if (cmd === "brain") linkBrain(json(fs.readFileSync(0, "utf8"), "the text given for the brain"));
   else if (cmd === "no-brain") save({ brain: undefined });
   else if (cmd === "uninstall") return console.log(uninstall(rest.filter((a) => !/^--(yes|backups)$/.test(a)).join(" "), rest.includes("--yes"), rest.includes("--backups")));
   else if (cmd === "taste") return console.log(JSON.stringify(taste(), null, 2));

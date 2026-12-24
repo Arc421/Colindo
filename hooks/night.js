@@ -341,10 +341,10 @@ function command([cmd, ...rest], id = process.env.CLAUDE_CODE_SESSION_ID, input 
   if (cmd === "plan") {
     if (s && s.status === "active") throw new Error("a night is running: stop it first");
     if (!rest[0]) throw new Error("plan: the JSON file that holds it"); // a file: Claude Code asks for a permission when a command carries JSON
-    write(id, { ...plan(JSON.parse(input(rest.join(" ")).replace(/^\uFEFF/, "")), now), ...(s && s.mode && { mode: s.mode }) });
+    write(id, { ...plan(cfg.json(input(rest.join(" ")), rest.join(" ")), now), ...(s && s.mode && { mode: s.mode }) });
     return summary(read(id), now) + "\nThe plan is written. Rehearse, then `start`.";
   }
-  if (!s) throw new Error("no night in this session: /colindo:night prepares one");
+  if (!s || !Array.isArray(s.tasks)) throw new Error("no night in this session: /colindo:night prepares one");
   if (cmd === "status") return summary(s, now);
   if (cmd === "start") return start(id, s, rest.includes("--anyway"), now);
   const silent = s.user <= s.started || now - s.user > 30 * MIN;
@@ -355,7 +355,7 @@ function command([cmd, ...rest], id = process.env.CLAUDE_CODE_SESSION_ID, input 
   if (cmd === "add") { // the user looked in and wants more: at the end of the list, so that no number changes
     if (silent) throw new Error("only the user adds work, and they have not written in the last half hour. An idea of yours goes to `wait`");
     if (!rest[0]) throw new Error("add: the JSON file that holds the tasks");
-    const more = [].concat(JSON.parse(input(rest.join(" ")).replace(/^\uFEFF/, ""))), l = tasksOf(more.flatMap((x) => (x && x.tasks) || x));
+    const more = [].concat(cfg.json(input(rest.join(" ")), rest.join(" "))), l = tasksOf(more.flatMap((x) => (x && x.tasks) || x));
     return summary(update(id, (x) => { x.tasks.push(...l); }), now);
   }
   if (cmd === "until") { // the computer restarted, or they want it to go on: only they give time

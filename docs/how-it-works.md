@@ -137,7 +137,7 @@ To be checked, a push must be a plain `git push` on its own line. Commit and pus
 - Uploads other than a push: `gh gist`, `gh release`, an API.
 - The inside of binary files, archives and submodules.
 - A secret under a name that does not say so. Apart from well-known tokens (GitHub, AWS, Stripe…), Colindo goes by the name next to the value (`password`, `wifi_psk`, `api_key`, `secret`…): a password called `x`, or alone in a table, goes through.
-- Values that are too plain: passwords under 8 characters, or made of letters only outside `.env` and Arduino or C code; API keys under 16 characters, or 20 under a name that does not say "key", unless they mix several kinds of characters (then 12); encoded secrets; anything that looks like a placeholder ("example", "xxxx").
+- Values that are too plain: passwords under 8 characters, or made of letters only outside `.env` and Arduino or C code; API keys under 16 characters, 12 under a name that says "secret", or 20 under any other name without "key", unless they mix several kinds of characters (then 12); encoded secrets; anything that looks like a placeholder ("example", "xxxx").
 - In documentation, examples, tests, lock and minified files, it only flags private keys and tokens of a known shape, to avoid false alarms. Test keys in a library will still make it ask.
 
 It is a safety net, not a guarantee: keep GitHub's own secret scanning on.
