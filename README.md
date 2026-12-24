@@ -36,6 +36,8 @@ Something wrong? `/colindo:doctor` says what, and how to fix it. Changed your mi
 
 ## Night mode
 
+![The same stone hand, closed and at rest in the dark, its ring still glowing](assets/night.png)
+
 ```text
 Finish the whole app tonight, I am going to bed
 ```
@@ -100,6 +102,8 @@ Same model, same right answers, on one account with many connectors: with few, t
 **It stays out of the way.** Below `strict`, it refuses nothing another plugin starts. One exception, at every level but `off`: a push must be a plain `git push`, so that it can be read before it leaves.
 
 **No telemetry, no dependency, readable code.** Plain Node and Python, each hook with its own self-check. What it reads, keeps and sends is in [PRIVACY.md](PRIVACY.md). Read it: long outputs are kept for at least 7 days, on your machine only, secrets included if there were any.
+
+**What goes online, besides your conversation with Claude:** `git ls-remote` to your own remote before a push; your search words and the downloads when it looks for images (the five sites named at the end of this page); Anthropic's public model page during an audit or an update; and the pages Claude opens to read documentation or to test your site. Nothing goes to the author.
 
 **It is honest about its limits.** The method is an instruction, and Claude can stray from it; the guard, the memory, the output storage and the locks of night mode are code. The guard is a safety net, not a guarantee. [How it works, and what it misses](docs/how-it-works.md).
 
