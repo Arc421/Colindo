@@ -18,7 +18,7 @@ http.createServer((q,r)=>{let b="";q.on("data",d=>b+=d);q.on("end",()=>{
   const sys=text(j.system),lastm=text((j.messages||[]).at(-1)?.content),all=(j.messages||[]).map(m=>text(m.content)).join("\n");let out;
   const has=(j.tools||[]).some(t=>t.name==="Bash");
   if(/Somebody worked alone at night/.test(sys+all)){const n=/Night check (\w+)/.exec(all)[1];out=`Night check ${n}: PASS | prints 3\nNot checked: nothing`;log.push(["checker "+n,""]);}
-  else if(/You receive a goal and a finished piece/.test(sys+all)){out="Goal reached: yes, it counts.\nChecked: all";log.push(["critic",""]);}
+  else if(/You receive a goal and a finished piece/.test(sys+all)){out="Goal reached: yes, it counts.\nChecked: all\nVerdict: 0 major, 0 minor";log.push(["critic",""]);}
   else if(has&&(j.tools||[]).some(t=>t.name==="Agent"||t.name==="Task")){log.push(["-> "+(i?JSON.stringify(steps[i-1]).slice(0,110):"prompt"),lastm.slice(-1500)]);out=steps[i++]||"END";}
   else out="ok";
   const u={input_tokens:10,output_tokens:5},id="msg_"+Math.random().toString(36).slice(2),tool=typeof out!=="string";

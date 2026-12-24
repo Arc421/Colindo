@@ -9,7 +9,7 @@ Clone into a folder named `colindo`, then, from its parent: `claude --plugin-dir
 ## Tests
 
 ```bash
-for f in config colindo guard memory outputs doctor awake night; do node hooks/$f.js --test; done
+for f in config colindo guard memory outputs doctor awake risky night; do node hooks/$f.js --test; done
 node tests/test_awake.js
 node tests/test_night.js    # a whole night in the real Claude Code, with a scripted model
 python3 tests/test_scripts.py

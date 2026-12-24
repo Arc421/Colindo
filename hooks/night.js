@@ -3,7 +3,7 @@
 //   During: a task counts as done only when colindo:checker, a fresh agent, said PASS after the work; Claude cannot stop while something is left;
 //           nobody can answer, so questions and permission requests are refused and noted; what cannot be undone passes only if ticked in the evening.
 //   After: the figures of the report, then the computer sleeps or shuts down if that was asked (hooks/awake.js).
-// CLI: node night.js facts | plan file.json | start [--anyway] | begin N | done N | drop N [--blocked] why | wait what | status | end | stop
+// CLI: node night.js facts | plan file.json | start [--anyway] | begin N | done N | drop N why | wait what | status | end | stop
 const fs = require("fs"), path = require("path"), cfg = require("./config.js");
 const { execFileSync } = require("child_process");
 
@@ -89,7 +89,7 @@ function enough(s, now) { // why no new task should start, or ""
 const last = (l) => l[l.length - 1];
 const open = (t) => t.status === "todo" || t.status === "doing";
 const name = (s, i) => `task ${i + 1} (${s.tasks[i].title})`;
-const checker = (n) => `Agent colindo:checker, brief: "Night check ${n}" on the first line, then ` + (n === "final" ? "Goal, every task with its proof, and where the result is" : "Goal, Proof, and where the result is") + ". Nothing about how it was done.";
+const checker = (n) => `Agent colindo:checker, brief: "Night check ${n}" on the first line, then ` + (n === "final" ? "Goal, every finished task with its proof, and where the result is" : "Goal, Proof, and where the result is") + ". Nothing about how it was done.";
 
 // The next thing to do. One place decides: the commands, the end of a turn and the return from a compaction all say the same.
 function next(s, now = Date.now()) {
@@ -98,22 +98,22 @@ function next(s, now = Date.now()) {
   const end = (why) => ({ do: "end", text: `${why} Run \`end\`: it gives the figures of the report.` });
   if (over) return end("The time the user gave is over.");
   if (doing >= 0) {
-    const t = s.tasks[doing], fails = t.checks.filter((c) => !c.ok).length;
-    return { do: "work", text: `${name(s, doing)} is open. Proof wanted: ${t.proof}. ` + (last(t.checks)?.ok ? `The checker said PASS: run \`done ${doing + 1}\`.` :
+    const t = s.tasks[doing], fails = t.checks.filter((c) => !c.ok).length, stuck = last(t.checks)?.blocked;
+    return { do: "work", text: `${name(s, doing)} is open. Proof wanted: ${t.proof}. ` + (stuck ? `The checker confirms that only the user can unblock it: run \`drop ${doing + 1} <why>\`.` : last(t.checks)?.ok ? `The checker said PASS: run \`done ${doing + 1}\`.` :
       `Finish it, test it, then have it checked. ${checker(doing + 1)}` + (fails >= 3 ? ` It failed ${fails} checks: take a different approach, not the same one again. If that fails too, \`drop ${doing + 1} <why>\` and put the files back as they were.` : "") +
       (late ? " The time is almost over: finish it now or drop it." : "")) };
   }
   if (todo >= 0 && !late && !tired) return { do: "begin", text: `${s.tasks[todo].bonus ? "The asked work is done and time is left, so the bonus: " : ""}${name(s, todo)} of ${n}. Run \`begin ${todo + 1}\`.` };
   const kept = s.tasks.filter((t) => t.status === "done"), changed = Math.max(0, ...kept.map((t) => t.ended)), judged = last(s.critic), left = todo >= 0 ? (tired ? `No new task: ${tired}. ` : "No new task: the time is almost over. ") : "";
   if (!kept.length) return end(left || "Nothing could be finished.");
-  const proof = last(s.final), again = judged && judged.majors > 0;
+  const proof = last(s.final), again = judged && judged.majors > 0, unread = judged && judged.unread;
   if (!proof || !proof.ok || proof.at < changed || (again && proof.at < judged.at)) {
     const tries = s.final.filter((f) => !f.ok).length;
     if (proof && !proof.ok && tries >= 6) return end(`The final check failed ${tries} times: say so first in the report.`);
     return { do: "final", text: `${left}${again && (!proof || proof.at < judged.at) ? "Fix the critic's major remarks, then the final check again. " : proof && !proof.ok ? `The final check failed: ${proof.text} Fix, then check again. ` : "The big check of the whole. "}${checker("final")}` };
   }
-  if (s.critic.length < 3 && (!judged || again || judged.at < changed)) return { do: "critic", text: `${left}The final check passed. Now a new Agent colindo:critic, with only the goal and where the result is.` };
-  return end(left + (again ? "The critic still has a major remark after 3 passes: say it first in the report." : "Everything is checked."));
+  if (s.critic.length < 3 && (!judged || again || unread || judged.at < changed)) return { do: "critic", text: `${left}The final check passed. Now a new Agent colindo:critic, with only the goal and where the result is.` };
+  return end(left + (again ? "The critic still has a major remark after 3 passes: say it first in the report." : unread ? "The critic never gave a readable verdict: say it in the report." : "Everything is checked."));
 }
 
 const ADVICE = "Nobody is watching: no question, no comment, one line per finished task and nothing else. A choice comes up: take the safest one you can undo and note it with `wait`. " +
@@ -128,18 +128,24 @@ function summary(s, now) {
 
 // ---------- before: is the user leaving? ----------
 
-// shortcut: a few European languages, by words; the method's text covers the rest. Widen it when a real message gets through.
-const LEAVES = new RegExp([
-  "overnight|unattended|unsupervised|without (?:me|supervision|any (?:input|supervision))|(?:while|when) i(?:['’]?m| am)? (?:sleep|asleep|sleeping|away|out|gone|at work|not (?:here|there))",
-  "(?:going|off|go) to (?:bed|sleep)|(?:all|through the|for the) night|tonight,? you|(?:by|until|till|before) (?:tomorrow|the) morning|(?:by|before) i(?:['’]?m)? (?:wake|get|am|come)? ?(?:up|back)",
-  "cette nuit|toute la nuit|pendant la nuit|(?:pendant|tant) que (?:je|j['’]) ?(?:dors|suis|serai|travaille|bosse)|pendant mon absence|quand je (?:dors|dormirai|serai pas|ne serai pas|suis pas)|sans (?:moi|supervision|surveillance|intervention)",
-  "je (?:vais|pars|file) (?:me coucher|dormir|au lit)|(?:d['’]ici|pour|avant) demain matin|demain matin je|en autonomie|en mon absence|tout seul (?:cette|toute|pendant)",
-  "esta noche|toda la noche|mientras (?:duermo|no est[oé]y?)|me voy a (?:dormir|la cama)|sin (?:m[ií]|supervisi[oó]n)|(?:para|antes de) mañana por la mañana",
-  "heute nacht|über nacht|während ich (?:schlafe|weg bin)|ich gehe (?:schlafen|ins bett)|unbeaufsichtigt|bis morgen früh",
-  "stanotte|tutta la notte|mentre dormo|vado a (?:dormire|letto)|senza (?:di me|supervisione)|entro domani mattina",
-  "a noite toda|enquanto (?:eu )?durmo|vou dormir|sem supervis[aã]o|até amanh[aã] de manh[aã]",
-].map((x) => `(?:${x})`).join("|"), "i");
-const leaves = (p) => LEAVES.test(` ${p} `) && p.trim().length >= 40; // "good night, I am going to bed" asks for nothing
+// Two signs: words of someone leaving, and a verb that asks for work. "Good night" alone asks for nothing.
+// shortcut: seven European languages, by words. When in doubt it speaks up: the note costs 90 tokens and Claude can ignore it. The method's text covers the rest.
+const any = (...l) => new RegExp(`(?<![\\p{L}\\d])(?:${l.join("|")})(?![\\p{L}\\d])`, "iu");
+const LEAVES = any(
+  "(?:i['’]?m|i am|i['’]?ll be|we['’]?re) (?:off|leaving|away|out|gone|asleep|sleeping|done for (?:today|tonight|the day)|heading (?:out|off|home|to bed)|going (?:to (?:bed|sleep|work)|out|home|offline))|(?:going|off|heading|time) (?:to|for) (?:bed|sleep)",
+  "(?:while|when|until|till|before|by the time|after) (?:i|we)(?:['’]?m|['’]?re| am| are)? (?:sleep|asleep|sleeping|away|out|gone|offline|at work|not (?:here|there|around)|(?:get|come|wake|am|are)? ?(?:back|up|return))|(?:i['’]?ll|i will|i['’]?m|will) (?:be )?back (?:in|at|by|tomorrow|later|tonight)",
+  "(?:do|don['’]?t|do not) (?:wait for me|ask me anything|need me)|without (?:me|supervision|any (?:input|supervision))|unattended|unsupervised|on your own|(?:work|run|keep going|go on|continue|carry on) (?:overnight|all night|(?:through|for|during) the (?:night|day))|tonight,? you|you(?:['’]ve| have)? (?:got )?(?:all|the whole) (?:night|day)|(?:by|until|till|before) (?:tomorrow|the) morning|see you (?:tomorrow|in the morning|later)",
+  "(?:je|j['’]) ?(?:vais|pars|file|m['’]en vais)(?: me)? (?:coucher|dormir|au lit|au travail|au boulot|bosser|sortir|en cours|m['’]absenter)|je (?:dors|pars|sors|m['’]absente|m['’]en vais|te laisse|reviens|rentre|serai (?:absent|pas là|de retour)|ne serai pas là|suis (?:absent|pas là))|je (?:regarde|verrai|vérifie|check|vois)(?: ça)? (?:demain|en rentrant|à mon retour)",
+  "(?:pendant|tant|dès|avant|quand|lorsque)(?: que?| qu['’])? ?(?:je|j['’]) ?(?:ne )?(?:dors|dormirai|suis|serai|sois|travaille|bosse|rentre|revienne|reviens|me réveille|mange|sors)|(?:pendant|en|avant|à) mon (?:absence|réveil|retour)|sans (?:moi|supervision|surveillance|intervention|me (?:demander|attendre|poser))|(?:m['’]attends pas|attends? pas (?:après )?moi)",
+  "(?:continue|avance|bosse|travaille|fais|finis|termine)\\p{L}* (?:\\S+ ){0,3}tout(?:e)? seule?|en autonomie|(?:toute|pendant|durant) la nuit|cette nuit|(?:d['’]ici|pour|avant|jusqu['’]à) demain|bonne nuit",
+  "esta noche|toda la noche|(?:mientras|cuando|antes de que) (?:duermo|duerma|no est[oé]y?|vuelva|me despierte)|me voy(?: a (?:dormir|la cama|trabajar))?|voy a dormir|vuelvo (?:en|a las|mañana)|sin (?:m[ií]|supervisi[oó]n|preguntarme)|(?:para|antes de) mañana|t[uú] solo",
+  "heute nacht|über nacht|(?:während|wenn|bis) ich (?:schlafe|weg bin|zurück(?:komme| bin)|aufwache|nicht da bin)|ich (?:gehe|bin)(?: jetzt)? (?:schlafen|ins bett|weg|raus)|ohne mich|unbeaufsichtigt|bis morgen(?: früh)?|die ganze nacht|gute nacht",
+  "stanotte|tutta la notte|(?:mentre|quando|prima che) (?:dormo|sono via|torno|torni|mi sveglio)|(?:vado|me ne vado)(?: a (?:dormire|letto|lavoro))?|torno (?:tra|alle|domani)|senza (?:di me|supervisione)|(?:entro|per) domani|da solo",
+  "a noite toda|esta noite|(?:enquanto|quando)(?: eu)? (?:durmo|estiver fora|voltar|acordar)|vou (?:dormir|sair|embora)|volto (?:em|às|amanhã)|sem (?:mim|supervis[aã]o)|até amanh[aã]|sozinho");
+const WORK = any("finish|complete|build|make|create|code|write|fix|do|redo|refactor|migrate|translate|convert|test|check|implement|continue|carry on|keep (?:going|working|at it)|go on|get (?:it|this|everything) (?:done|working)|work on|run|process|analy[sz]e|clean|rebuild|develop|design|add|train|scrape|render|update|optimi[sz]e",
+  "fini[srt]?|finis-?\\p{L}*|finir|termine[rz]?|fais|fait|faire|refai[st]|refaire|continue[rsz]?|avance[rsz]?|bosse[rsz]?|travaille[rsz]?|corrige[rsz]?|code[rsz]?|construi[st]|construire|cr[ée]e[rsz]?|d[ée]veloppe[rsz]?|traduis|traduire|teste[rsz]?|v[ée]rifie[rsz]?|ajoute[rsz]?|am[ée]liore[rsz]?|analyse[rsz]?|nettoie|écris|r[ée]dige[rsz]?|lance[rsz]?|occupe-toi|build(?:er|e)?|optimise[rsz]?|migre[rz]?",
+  "termina|acaba|haz|hacer|contin[uú]a|sigue|arregla|crea|construye|escribe|traduce|prueba|corrige|mejora|bau(?:e|en)?|mach(?:e|en)?|schreib(?:e|en)?|erstell(?:e|en)?|beende|repariere|teste|übersetze|arbeite|weiter|finisci|completa|fai|crea|costruisci|scrivi|correggi|continua|traduci|termine|fa[zç]a?|corrija|continue|crie|construa|escreva|traduza");
+const leaves = (p) => LEAVES.test(p) && WORK.test(p) && !/^\s*(?:what|why|how|who|when is|explain|pourquoi|comment|qu['’]est|explique)(?!\p{L})/iu.test(p);
 
 const OFFER = "Colindo: this message seems to leave you alone with work, for a night or a long moment. If so, run the colindo:night skill FIRST, before any other action: it asks everything now, " +
   "keeps the computer awake, has every task checked and gives a report. If they are only saying good night, talking about night mode, or asking for something short, ignore this note and do not mention it.";
@@ -158,36 +164,6 @@ function onPrompt(e, level) {
 
 // ---------- during: what must not happen ----------
 
-const TMP = [require("os").tmpdir(), "/tmp", "/private/tmp", "/var/folders"];
-const inside = (p, root) => { const r = path.relative(root, p); return !path.isAbsolute(r) && r.split(path.sep)[0] !== ".."; };
-// shortcut: a net that reads the command's words, not a sandbox: a script that pushes or sends by itself gets through. Claude Code's own permissions stay in charge.
-function risky(tool, input, cwd = process.cwd()) {
-  if (/^mcp__/.test(tool)) {
-    const w = tool.split("__").pop().replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase(), has = (l) => new RegExp(`(^|[_-])(${l})([_-]|$)`).test(w);
-    if (has("get|list|read|search|find|fetch|view|estimate|preview|draft|drafts|query|describe|status|check")) return "";
-    return has("pay|refund|charge|purchase|buy|checkout|transfer|payout") ? "pay" : has("delete|trash|purge|destroy|destructive|drop") ? "delete" : has("send|reply|forward|post|comment|tweet|invite|respond|message") ? "message" :
-      has("publish|deploy|release") ? "deploy" : has("push|merge") ? "push" : "";
-  }
-  const all = String((input && input.command) || ""), nested = /\b(?:ba|z|da)?sh\s+-\w*c\b|\beval\b|-Command\b|\bcmd(?:\.exe)?\s+\/c\b/i.test(all);
-  const c = nested ? all : all.replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b/g, " ").replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, (q) => (/\s/.test(q) ? " Q " : q.slice(1, -1))); // a push named in a commit message is not a push
-  const does = (r) => new RegExp(`(?:^|[;&|(\\n"'\`]|\\b(?:sudo|npx|bunx|exec|env|time|nohup|xargs|then|do)\\s)\\s*(?:\\w+=\\S*\\s+)*(?:${r})`, "im").test(c);
-  if (does("git\\s+(?:-{1,2}\\S+\\s+(?:\\S+\\s+)??)*(?:push|send-pack)\\b") || does("gh\\s+(?:pr|issue|release|repo|gist|workflow|secret)\\s+(?:create|merge|close|delete|edit|comment|review|run|set|upload|fork|rename|archive|reopen|ready)\\b") ||
-    does("gh\\s+api\\b[^;&|\\n]*(?:-X|--method|-f\\b|-F\\b|--field|--input)")) return "push";
-  if (does("(?:npm|pnpm|yarn|bun|cargo|poetry|gem|vsce|uv)\\s+(?:npm\\s+)?(?:publish|push|unpublish)\\b") || does("twine\\s+upload|docker\\s+push|(?:vercel|netlify)\\b(?!\\s+(?:dev|build|link|env|--version|ls|logs|inspect))|(?:firebase|wrangler|fly|flyctl|railway|surge|eas|serverless|sls)\\s+(?:deploy|publish|up|submit)|hostinger\\s+up") ||
-    does("(?:ssh|scp|sftp|lftp)\\s") || does("rsync\\b[^;&|\\n]*\\s\\S+:") || does("(?:terraform|pulumi)\\s+(?:apply|destroy|up)|kubectl\\s+(?:apply|delete)")) return "deploy";
-  if (does("(?:sendmail|mail|mutt|msmtp|swaks|Send-MailMessage)\\s")) return "message";
-  const far = (t) => {
-    const p = t.replace(/^["']|["']$/g, "").replace(/^(?:~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|%USERPROFILE%)(?=$|[\\/])/i, require("os").homedir());
-    if (/^[$%*]/.test(p)) return /^\*/.test(p) ? false : true; // an unknown variable: it could be anywhere
-    const full = path.resolve(cwd, p);
-    return !(inside(full, cwd) && full !== path.resolve(cwd)) && !TMP.some((d) => inside(full, d) && full !== d);
-  };
-  for (const m of (nested ? all.replace(/["']/g, " ") : all).matchAll(/(?:^|[;&|(\n]|\b(?:sudo|xargs|then|do|c)\s)\s*(?:rm|rmdir|rd|del|erase|Remove-Item|ri|shred|trash)\s+([^;&|\n)]+)/gi))
-    if ((m[1].match(/"[^"]*"|'[^']*'|\S+/g) || []).filter((t) => !/^-|^\/[a-z]$|^\d?>/i.test(t)).some(far)) return "delete";
-  if (does("find\\s+(?:~|/(?!tmp))[^;&|\\n]*(?:-delete|rm\\b)") || does("(?:mkfs|dd\\s|dropdb|format\\s+[a-z]:)")) return "delete";
-  return "";
-}
-
 const say = (event, o) => ({ hookSpecificOutput: { hookEventName: event, ...o } });
 const refuse = (why) => say("PreToolUse", { permissionDecision: "deny", permissionDecisionReason: "Colindo night: " + why });
 const brief = (e) => `${e.tool_name}: ${String(e.tool_input?.command || e.tool_input?.description || e.tool_input?.file_path || "").replace(/\s+/g, " ").slice(0, 160)}`.replace(/: $/, "");
@@ -201,7 +177,7 @@ function gate(e) { // PreToolUse
   if (s.status !== "active") return null;
   if (e.tool_name === "AskUserQuestion") return refuse("nobody is there to answer. Take the safest choice that can be undone, note it with `" + cli() + " wait \"<the choice, and what you took>\"`, and go on.");
   if (/^(Enter|Exit)PlanMode$/.test(e.tool_name)) return refuse("nobody is there to approve a plan. The plan was approved in the evening: go on.");
-  const kind = risky(e.tool_name, e.tool_input, e.cwd);
+  const kind = require("./risky.js").risky(e.tool_name, e.tool_input, e.cwd);
   if (!kind || s.allowed.includes(kind)) return null;
   hold(e, brief(e));
   return refuse(`the user did not allow this in the evening (${KINDS[kind]}). Prepare everything up to that step, note it with \`wait\`, and go on. Do not look for another way to do it.`);
@@ -214,25 +190,24 @@ function onPermission(e) {
   return say("PermissionRequest", { decision: { behavior: "deny", message: "Colindo night: nobody is there to give this permission. Do it another way only if that way is clearly allowed; otherwise note it with `wait` and go on." } });
 }
 
-// The verdict is read from the agent's own report, never from what Claude says about it.
-function verdict(id, type, text) {
-  const s = read(id);
-  if (!s || s.status !== "active" || typeof text !== "string") return;
-  const at = Date.now();
-  if (type === "colindo:critic") {
-    if (!/\[(major|minor)\]|goal reached|checked:/i.test(text)) return;
-    const majors = (text.match(/^\W*\[major\]/gim) || []).length || (/goal reached\W+no\b/i.test(text) ? 1 : 0);
-    return update(id, (x) => { const l = last(x.critic); if (!l || l.hash !== text.length || at - l.at > MIN) x.critic.push({ at, majors, hash: text.length }); });
+// The verdict is read from the agent's own report, never from what Claude says about it. In auto mode the report comes by SubagentHandback and the agent may
+// then stop with a closing word: one verdict per agent, and the readable one wins.
+function verdict(e, text) {
+  const s = read(e.session_id), at = Date.now(), who = e.agent_id || "";
+  if (!s || s.status !== "active" || typeof text !== "string" || !text.trim()) return;
+  const put = (l, v) => { const k = who ? l.findIndex((x) => x.who === who) : -1; if (k < 0) l.push(v); else if (l[k].unread || !v.unread) l[k] = { ...v, at: l[k].unread ? v.at : l[k].at }; };
+  if (e.agent_type === "colindo:critic") {
+    const count = /^\W*verdict\W+(\d+) major/im.exec(text), named = (text.match(/\[\s*maj/gi) || []).length; // [major], [majeur], [mayor]…
+    const majors = Math.max(count ? +count[1] : 0, named, /goal reached\W+no\b/i.test(text) ? 1 : 0);
+    return void update(e.session_id, (x) => put(x.critic, { at, who, majors, ...(!count && !majors && { unread: true }) }));
   }
-  const m = [...text.matchAll(/^\W*night check\W+(\d+|final)\W+(pass|fail)\b[ \t]*[:|,.-]*[ \t]*(.*)$/gim)].pop();
+  const m = [...text.matchAll(/^\W*night check\W+(\d+|final)\W+(pass|fail|blocked)\b[ \t]*[:|,.*-]*[ \t]*(.*)$/gim)].pop();
   if (!m) return;
   // A PASS with something left aside is not a pass: "done, but keep an eye on it" is what this mode exists to prevent.
-  const rest = /^\W*not checked\W*:?\W*(.*)$/im.exec(text), aside = !rest ? "the report has no \"Not checked\" line" : /^(nothing|none|rien|aucun|-|)\W*$/i.test(rest[1].trim()) ? "" : "not checked: " + rest[1].trim();
-  const pass = /pass/i.test(m[2]), v = { at, ok: pass && !aside, text: (pass && aside ? aside : m[3] || "see the checker's report").slice(0, 300) };
-  update(id, (x) => {
-    const l = m[1].toLowerCase() === "final" ? x.final : x.tasks[m[1] - 1]?.checks, before = l && last(l);
-    if (l && !(before && at - before.at < 5000 && before.ok === v.ok && before.text === v.text)) l.push(v); // the same report can arrive by two events
-  });
+  const rest = /^\W*not checked\W*:?\W*(.*)$/im.exec(text), left = rest ? rest[1].trim() : "";
+  const aside = !rest ? "the report has no \"Not checked\" line" : !left || (/^(nothing|none|n\/?a|rien|aucune?|nada|nichts|niente|ningun[ao]?)(?![\p{L}])/iu.test(left) && !/\b(but|except|apart|besides|other than|only|sauf|hormis|mais)\b/i.test(left)) ? "" : "not checked: " + left;
+  const word = m[2].toLowerCase(), v = { at, who, ok: word === "pass" && !aside, ...(word === "blocked" && { blocked: true }), text: (word === "pass" && aside ? aside : m[3] || "see the checker's report").slice(0, 300) };
+  update(e.session_id, (x) => { const l = m[1].toLowerCase() === "final" ? x.final : x.tasks[m[1] - 1]?.checks; if (l) put(l, v); });
 }
 
 function onStop(e) {
@@ -247,10 +222,19 @@ function run(e) {
   if (level === "off") return null;
   if (event === "PreToolUse") return gate(e);
   if (event === "PermissionRequest") return onPermission(e);
-  if (event === "SubagentStop") { if (/^colindo:(checker|critic)$/.test(e.agent_type || "")) verdict(e.session_id, e.agent_type, e.last_assistant_message); return null; }
-  if (event === "PostToolUse") { if (/^colindo:(checker|critic)$/.test(e.agent_type || "")) verdict(e.session_id, e.agent_type, e.tool_input?.message); return null; } // SubagentHandback: how agents report in auto mode
+  if (event === "SubagentStop") { if (/^colindo:(checker|critic)$/.test(e.agent_type || "")) verdict(e, e.last_assistant_message); return null; }
+  if (event === "PostToolUse") { if (/^colindo:(checker|critic)$/.test(e.agent_type || "")) verdict(e, e.tool_input?.message); return null; } // SubagentHandback: how agents report in auto mode
   if (event === "StopFailure") { if (read(e.session_id)?.status === "active") update(e.session_id, (x) => { if (x.incidents.length < 50) x.incidents.push({ at: Date.now(), what: String(e.error || "unknown") }); }); return null; }
-  if (event === "SessionStart") { const s = read(e.session_id); return s && s.status === "active" ? say(event, { additionalContext: `${summary(s)}\n${ADVICE}` }) : null; }
+  if (event === "SessionStart") {
+    let s = read(e.session_id), sleepy = "";
+    if (!s || s.status !== "active") return null;
+    if (!remote() && Date.now() < s.deadline) { // a restarted Claude Code is a new process: the keeper of the old one has let go
+      s = update(e.session_id, (x) => { x.pid = +process.env.CLAUDE_PID || 0; });
+      const a = require("./awake.js"), k = a.held(file(e.session_id)) ? { ok: true } : a.startKeeper(file(e.session_id));
+      if (!k.ok) sleepy = `\nThe computer is NOT kept awake any more (${k.why}): note it with \`wait\`.`;
+    }
+    return say(event, { additionalContext: `${summary(s)}\n${ADVICE}${sleepy}` });
+  }
   return event === "Stop" ? onStop(e) : null;
 }
 
@@ -283,7 +267,7 @@ function start(id, s, anyway, now = Date.now()) {
   if (s.status === "active") throw new Error("the night is already running");
   if (s.status !== "planned") throw new Error("no plan: write one with `plan` first");
   // plan and bypass modes never prompt or are the user's choice; the others would refuse half of the work, since nobody can say yes.
-  if (["default", "acceptEdits", "plan"].includes(s.mode) && !anyway)
+  if (["default", "acceptEdits", "plan", "dontAsk"].includes(s.mode) && !anyway)
     throw new Error(`the permission mode is "${s.mode}": every request for permission would be refused during the night. Ask the user to switch to auto mode (Shift+Tab in the terminal, the mode menu in the app), then run start again. ` +
       "They prefer to keep it, or cannot: start --anyway, after telling them that what needs a permission will wait for the morning");
   const out = [];
@@ -316,9 +300,9 @@ function end(id, s, now = Date.now()) {
   const of = (k) => s.tasks.filter((t) => t.status === k), line = (t) => `- ${s.tasks.indexOf(t) + 1}. ${t.title}${t.bonus ? " (bonus)" : ""}`, checks = [...s.tasks.flatMap((t) => t.checks), ...s.final];
   const part = (title, l) => (l.length ? [title, ...l] : []);
   const asked = s.tasks.filter((t) => !t.bonus), final = last(s.final), judged = last(s.critic), whole = !!final?.ok && final.at >= Math.max(0, ...of("done").map((t) => t.ended));
-  return [`RESULT: ${asked.every((t) => t.status === "done") && whole && judged && !judged.majors ? "everything asked is done and verified" : `NOT complete: ${asked.filter((t) => t.status === "done").length} of ${asked.length} asked tasks done and verified`}`,
+  return [`RESULT: ${asked.every((t) => t.status === "done") && whole && judged && !judged.majors && !judged.unread ? "everything asked is done and verified" : `NOT complete: ${asked.filter((t) => t.status === "done").length} of ${asked.length} asked tasks done and verified`}`,
     `Goal: ${s.goal}`, `Time: ${span(now - s.started)}. Agents started: ${s.agents}. Checks: ${checks.length}, ${checks.filter((c) => c.ok).length} passed, ${checks.filter((c) => !c.ok).length} failed then handled.` + (s.week1 > s.week0 ? ` Usage: ${(s.week1 - s.week0).toFixed(1)}% of the week.` : ""),
-    `Final check: ${!final ? "NOT DONE" : !final.ok ? `FAILED (${final.text})` : whole ? "passed" : "OUT OF DATE, work was done after it"}. Critic: ${!judged ? "NOT DONE" : judged.majors ? `${judged.majors} major remark(s) left` : `no major remark, ${s.critic.length} pass(es)`}.`,
+    `Final check: ${!final ? "NOT DONE" : !final.ok ? `FAILED (${final.text})` : whole ? "passed" : "OUT OF DATE, work was done after it"}. Critic: ${!judged ? "NOT DONE" : judged.unread ? "verdict UNREADABLE" : judged.majors ? `${judged.majors} major remark(s) left` : `no major remark, ${s.critic.length} pass(es)`}.`,
     ...part("Done and verified:", of("done").map((t) => `${line(t)}, ${span(t.ended - t.begun)}: ${last(t.checks).text}`)),
     ...part("Dropped:", of("dropped").map((t) => `${line(t)}: ${t.why}`)), ...part("Not started or not finished:", s.tasks.filter(open).map(line)),
     ...part("Waiting for the user:", s.waiting.map((x) => `- ${x}`)), ...part("Refused during the night:", s.held.map((h) => `- ${h.what}`)),
@@ -340,6 +324,7 @@ function command([cmd, ...rest], id = process.env.CLAUDE_CODE_SESSION_ID, input 
   if (!s) throw new Error("no night in this session: /colindo:night prepares one");
   if (cmd === "status") return summary(s, now);
   if (cmd === "start") return start(id, s, rest.includes("--anyway"), now);
+  if (cmd === "stop" && s.status === "active" && s.user <= s.started) throw new Error("only the user stops the night, and they have written nothing since it started. " + next(s, now).text);
   if (cmd === "stop") { update(id, (x) => { x.status = "stopped"; x.ended = now; }); return "Night mode stopped. The computer can sleep again. Say in a few lines what is done, what is half done and where."; }
   if (s.status !== "active") throw new Error(`the night is ${s.status}, not running`);
   if (cmd === "end") return end(id, s, now);
@@ -363,9 +348,9 @@ function command([cmd, ...rest], id = process.env.CLAUDE_CODE_SESSION_ID, input 
     const after = update(id, (x) => { Object.assign(x.tasks[n - 1], { status: "done", ended: now }); });
     return `Say only this, in the user's language: "Task ${n} of ${s.tasks.length}: done, verified."\nCommit it if the project is under git, so that it can be returned to.\nNext: ${next(after, now).text}`;
   }
-  const blocked = rest[1] === "--blocked", why = rest.slice(blocked ? 2 : 1).join(" ").trim(), fails = t.checks.filter((c) => !c.ok).length;
+  const blocked = last(t.checks)?.blocked, why = rest.slice(1).join(" ").trim(), fails = t.checks.filter((c) => !c.ok && !c.blocked).length;
   if (!why) throw new Error("drop: say why");
-  if (fails < 4 && !blocked) throw new Error(`task ${n} failed ${fails} check(s): 3 failures, then another approach, before giving up. Impossible without the user (access, permission, missing file): drop ${n} --blocked <why>`);
+  if (fails < 4 && !blocked) throw new Error(`task ${n} failed ${fails} check(s): 3 failures, then another approach, before giving up. Only the user can unblock it (access, permission, missing file): a new Agent colindo:checker has to confirm it, brief: "Night check ${n}" on the first line, then Goal, Proof, where things are, and "Blocked by: <what>"`);
   const after = update(id, (x) => { Object.assign(x.tasks[n - 1], { status: "dropped", ended: now, why: why.slice(0, 400) }); });
   return `Put the files of this task back as they were${t.head ? ` (state before it: commit ${t.head.slice(0, 12)}; keep the work of the other tasks)` : ""}, and keep the trial aside if it is useful.\n` +
     `Say only this, in the user's language: "Task ${n} of ${s.tasks.length}: dropped, set back."\nNext: ${next(after, now).text}`;
@@ -381,10 +366,11 @@ function test() { // node night.js --test
   const P = { goal: "a shop that sells", tasks: [{ title: "extra", proof: "seen", bonus: true }, { title: "cart", proof: "the test passes" }, { title: "pay page", proof: "3 orders go through" }], until: "8h", allowed: ["push"] };
 
   // the words that leave Claude alone, and those that do not
-  for (const p of ["Fix the shop tonight, you have all night, I am going to bed", "refais tout le site cette nuit, je regarde demain matin", "Je pars au travail, avance sur le jeu pendant que je bosse",
+  for (const p of ["Fix the shop tonight, you have all night, I am going to bed", "refais tout le site cette nuit, je regarde demain matin", "I'm off, carry on without me", "je vais me coucher, finis tout le site", "je vais dormir, termine tout", "going to bed, finish the migration", "Bonne nuit, continue tout seul jusqu'à ce que ce soit fini", "Je te laisse bosser, je reviens dans 6 heures, finis toute l'application",
+    "I'm leaving for the day, finish the whole app and test it all please", "Je dors, fais tout le site et vérifie tout avant mon réveil", "Je pars au travail, avance sur le jeu pendant que je bosse",
     "build the whole game while I'm asleep, don't stop before it works", "Haz toda la página mientras duermo, sin preguntarme nada", "Bau die ganze App heute Nacht fertig, ich gehe schlafen", "do the migration unattended please, every file of the project", "Tu continues sans moi jusqu'à ce que ce soit fini, je veux tout vérifié"])
     assert(leaves(p), p);
-  for (const p of ["Bonne nuit, je vais dormir", "make the night theme of my DJ site darker, with a purple moon", "change le titre de la page en plus grand et enlève le bouton du bas", "Write a story about a night train that crosses the mountains", "explain how sleep works in the operating system scheduler"])
+  for (const p of ["Bonne nuit, je vais dormir", "make the night theme of my DJ site darker, with a purple moon", "change le titre de la page en plus grand et enlève le bouton du bas", "Write a story about a night train that crosses the mountains", "explain how sleep works in the operating system scheduler", "le bouton se lance tout seul au démarrage, corrige ça", "how do I run a script while I'm away?", "Bonne nuit", "add a sleep mode to the app, with a timer"])
     assert(!leaves(p), p);
   const up = (prompt, level = "full", s = "other") => onPrompt({ prompt, session_id: s }, level);
   assert(up("refais tout le site cette nuit, je regarde demain matin").includes("colindo:night")); assert.strictEqual(up("refais tout le site cette nuit, je regarde demain matin", "medium"), "");
@@ -402,38 +388,33 @@ function test() { // node night.js --test
   assert(go("start").includes("Night started")); no(["start"], /already/);
 
   // a task is done only when a fresh agent said so, after the work
-  const stop = (o) => ev({ hook_event_name: "Stop", ...o }), report = (text, agent_type = "colindo:checker") => ev({ hook_event_name: "SubagentStop", agent_type, last_assistant_message: text });
+  const stop = (o) => ev({ hook_event_name: "Stop", ...o }), report = (text, agent_type = "colindo:checker", agent_id) => ev({ hook_event_name: "SubagentStop", agent_type, agent_id, last_assistant_message: text });
   assert(stop().reason.includes("begin 1")); no(["done", "1"], /not started/); no(["begin", "3"], /bonus/); go("begin", "1"); no(["done", "1"], /no fresh agent/);
   report("Night check 1: PASS | all good\nNot checked: nothing", "colindo:coder"); no(["done", "1"], /no fresh agent/);
   report("Night check 1: FAIL | total is wrong\nNot checked: nothing"); no(["done", "1"], /total is wrong/); report("Night check 1: PASS | 12 tests\nNot checked: the phone view"); no(["done", "1"], /phone view/);
   report("Night check 1: PASS | 12 tests"); no(["done", "1"], /Not checked/);
-  ev({ hook_event_name: "PostToolUse", tool_name: "SubagentHandback", agent_type: "colindo:checker", tool_input: { message: "**Night check 1: PASS** | 12 tests pass\n- **Not checked:** nothing" } });
+  ev({ hook_event_name: "PostToolUse", tool_name: "SubagentHandback", agent_id: "a1", agent_type: "colindo:checker", tool_input: { message: "**Night check 1: PASS** | 12 tests pass\n- **Not checked:** nothing" } });
+  report("Night check 1: PASS | 12 tests pass\nNot checked: nothing", "colindo:checker", "a1"); report("Report delivered.", "colindo:checker", "a1"); assert.strictEqual(read(id).tasks[0].checks.length, 4, "the same report by two events counts once");
   assert(stop().reason.includes("done 1")); assert(go("done", "1").includes("Task 1 of 3: done, verified."));
 
   // three failures, another approach, then dropped
   go("begin", "2"); no(["drop", "2", "too hard"], /another approach/); for (let i = 0; i < 3; i++) report(`Night check 2: FAIL | order ${i} lost\nNot checked: nothing`);
   assert(stop().reason.includes("different approach")); report("Night check 2: FAIL | still lost\nNot checked: nothing"); assert(go("drop", "2", "the bank refuses").includes("set back"));
-  assert(stop().reason.includes("the bonus")); no(["end"], /not yet/); go("begin", "3"); assert(go("drop", "3", "--blocked", "no", "access").includes("Night check final"));
+  assert(stop().reason.includes("the bonus")); no(["end"], /not yet/); go("begin", "3"); no(["drop", "3", "no access"], /Blocked by/); report("Night check 3: BLOCKED | no key for the bank\nNot checked: the payment"); assert(stop().reason.includes("only the user")); assert(go("drop", "3", "no", "access").includes("Night check final"));
 
   // nobody there: no question, no permission, nothing irreversible that was not ticked
   assert(ev({ hook_event_name: "PreToolUse", tool_name: "AskUserQuestion", tool_input: {} }).hookSpecificOutput.permissionDecision === "deny");
   assert.strictEqual(ev({ hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: "make install" } }).hookSpecificOutput.decision.behavior, "deny");
   assert.strictEqual(bash("git push origin main"), null, "ticked in the evening"); assert(bash("npm publish").hookSpecificOutput.permissionDecisionReason.includes("did not allow"));
-  const home = path.resolve("/home/u/work"), kind = (c, w = home) => risky("Bash", { command: c }, w);
-  for (const [c, k] of [["git -C /x push", "push"], ["cd a && git push -f", "push"], ["bash -c 'git push'", "push"], ["gh pr create --fill", "push"], ["gh pr view 3", ""], ["git commit -m \"ready to git push\"", ""], ["git stash push", ""], ["git log --oneline", ""],
-    ["cat <<'EOF' > n.md\ngit push\nEOF", ""], ["echo 'then git push'", ""], ["npx vercel --prod", "deploy"], ["vercel dev", ""], ["npm run build", ""], ["scp a host:b", "deploy"], ["rsync -a dist/ me@host:/www", "deploy"], ["rsync -a a/ b/", ""],
-    ["rm -rf dist node_modules", ""], ["rm -rf /tmp/x", ""], ["rm -rf ~/Documents", "delete"], ["rm -rf ../other", "delete"], ["rm -rf .", "delete"], ["rm -rf \"$DIR\"", "delete"], [`rm -f ${home}/a.txt 2>/dev/null`, ""], ["sudo rm /etc/hosts", "delete"], ["git rm old.js", ""], ["npm rm left-pad", ""], ["Remove-Item -Recurse dist", ""],
-    ["docker run --rm app", ""], ["mail -s hi a@b.c < x", "message"]]) assert.strictEqual(kind(c), k, c);
-  for (const [n, k] of [["mcp__Gmail__send_message", "message"], ["mcp__Gmail__create_draft", ""], ["mcp__X__search_threads", ""], ["mcp__x__deleteRepo", "delete"], ["mcp__pay__refund_order", "pay"], ["mcp__h__publish_website", "deploy"], ["mcp__d__get_message", ""]]) assert.strictEqual(risky(n, {}), k, n);
   assert(go("wait", "publish", "the package").includes("Noted")); assert(read(id).held.some((h) => h.what.includes("npm publish")));
 
   // the end: final check, then the critic; a major remark means both again
   assert(stop().reason.includes("final")); assert.strictEqual(stop({ background_tasks: [{ type: "subagent", status: "running" }] }), null, "an agent is working"); assert(stop({ background_tasks: [{ type: "shell", status: "running" }] }).reason.includes("foreground"));
-  const tick = () => pause(3); tick(); report("Night check final: PASS | all\nNot checked: nothing"); no(["end"], /critic/); tick(); report("Goal reached: partly\n[major] cart: empties itself\n[minor] a: b\nChecked: all", "colindo:critic"); no(["end"], /major remarks/);
-  tick(); report("Night check final: PASS | all again\nNot checked: none"); no(["end"], /critic/); tick(); report("Goal reached: yes\nChecked: all", "colindo:critic");
+  const tick = () => pause(3); tick(); report("Night check final: PASS | all\nNot checked: nothing"); no(["end"], /critic/); tick(); report("1. But atteint : en partie\n2. [majeur] panier : se vide\nVérifié : tout\nVerdict: 1 major, 0 minor", "colindo:critic", "c1"); report("Voilà.", "colindo:critic", "c1"); assert(read(id).critic.length === 1 && read(id).critic[0].majors === 1); no(["end"], /major remarks/);
+  tick(); report("Night check final: PASS | all again\nNot checked: none"); no(["end"], /critic/); tick(); report("Rien à redire.", "colindo:critic", "c2"); no(["end"], /critic/); tick(); report("1. But atteint : oui\nVerdict: 0 major, 2 minor", "colindo:critic", "c3"); no(["stop"], /only the user/);
   assert(ev({ hook_event_name: "SessionStart", source: "compact" }).hookSpecificOutput.additionalContext.includes("a shop that sells")); ev({ hook_event_name: "StopFailure", error: "rate_limit" });
   assert(onPrompt({ prompt: "how far?", session_id: id }, "full").includes("Night mode")); assert(onPrompt({ prompt: WAKE + ": go on", session_id: id }, "full").startsWith("Night mode"));
-  const r = go("end"); for (const x of ["NOT complete: 1 of 2", "the bank refuses", "no access", "publish the package", "rate_limit", "Final check: passed", "2 pass(es)"]) assert(r.includes(x), x + "\n" + r);
+  const r = go("end"); for (const x of ["NOT complete: 1 of 2", "the bank refuses", "no access", "publish the package", "rate_limit", "Final check: passed", "3 pass(es)"]) assert(r.includes(x), x + "\n" + r);
   assert.strictEqual(stop(), null, "the report is the last word"); assert.strictEqual(bash("npm publish"), null, "the user is back in charge"); const u = read(id).user; tick(); onPrompt({ prompt: "thanks", session_id: id }, "full"); assert(read(id).user > u, "seen: the computer must not sleep now");
 
   // the time and the usage
@@ -445,7 +426,7 @@ function test() { // node night.js --test
   const id2 = "s-2", all = Array.from({ length: 12 }, (_, i) => ({ title: `t${i}`, proof: "p" })); command(["plan", "f"], id2, () => JSON.stringify({ goal: "g", tasks: all, until: "8h" })); command(["start", "--anyway"], id2);
   const { spawn } = require("child_process"), jobs = all.map((_, i) => new Promise((ok) => { const p = spawn(process.execPath, [__filename], { stdio: ["pipe", "pipe", "inherit"] }); p.on("close", ok); p.stdin.end(JSON.stringify({ hook_event_name: "SubagentStop", session_id: id2, cwd, agent_type: "colindo:checker", last_assistant_message: `Night check ${i + 1}: PASS | ok\nNot checked: nothing` })); }));
   Promise.all(jobs).then(() => {
-    assert(read(id2).tasks.every((x) => x.checks.length === 1), "a verdict was lost"); command(["stop"], id2); assert.strictEqual(run({ hook_event_name: "Stop", session_id: id2, cwd }), null);
+    assert(read(id2).tasks.every((x) => x.checks.length === 1), "a verdict was lost"); assert.throws(() => command(["stop"], id2), /only the user/); pause(5); onPrompt({ prompt: "stop", session_id: id2 }, "full"); command(["stop"], id2); assert.strictEqual(run({ hook_event_name: "Stop", session_id: id2, cwd }), null);
     process.chdir(os.tmpdir()); fs.rmSync(t, { recursive: true }); console.log("OK night");
   }).catch((e) => { console.error(e); process.exitCode = 1; });
 }

@@ -954,6 +954,8 @@ async function test() {
   console.log(`OK guard (ordinary command ${each.toFixed(3)} ms, ${node} ms with node start; first push of 10,000 files ${first10k} ms)`);
 }
 
+module.exports = { statements };
+
 if (require.main === module) {
   if (process.argv[2] === "--test") test().catch((err) => { console.error(err.message); process.exitCode = 1; });
   else {

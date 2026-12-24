@@ -107,6 +107,18 @@ const MAC_OFF = [
 ];
 // shortcut: macOS may ask once to let the terminal control System Events, and unsaved documents can block the shutdown; ask for it during setup if users report it.
 // shortcut: Windows hibernates instead of sleeping when hibernation is on, and Modern Standby may ignore SetSuspendState; use a native call if users report it.
+// Milliseconds since somebody last touched the keyboard or the mouse, null when unknown (Linux).
+const PS_IDLE = "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ColindoIdle { [StructLayout(LayoutKind.Sequential)] struct I { public uint s; public uint t; } " +
+  "[DllImport(\"user32.dll\")] static extern bool GetLastInputInfo(ref I i); public static uint Ms() { I i = new I(); i.s = 8; return GetLastInputInfo(ref i) ? unchecked((uint)Environment.TickCount - i.t) : 4294967295; } }'; [ColindoIdle]::Ms()";
+function idle(platform = process.platform, exec = run) {
+  try {
+    if (platform === "win32") { const n = parseInt(exec("powershell.exe", psArgs(PS_IDLE), 20000), 10); return n >= 0 && n < 4294967295 ? n : null; }
+    if (platform === "darwin") { const m = /"HIDIdleTime"\s*=\s*(\d+)/.exec(exec("ioreg", ["-c", "IOHIDSystem", "-d", "4", "-r"])); return m ? Math.round(m[1] / 1e6) : null; }
+  } catch (_) { /* unknown */ }
+  return null;
+}
+const PRESENT = 5 * 60e3; // touched less than 5 minutes ago: somebody is there, the computer stays on
+
 function action(kind, platform = process.platform, exec = run) {
   if (kind !== "sleep" && kind !== "shutdown") return;
   const off = kind === "shutdown";
@@ -233,7 +245,7 @@ async function main(stateFile) {
         fs.renameSync(tmp, report(stateFile));
       } catch (_) { fs.rmSync(tmp, { force: true }); }
     },
-    act: (kind) => { clean(); try { action(kind); } catch (_) { /* nobody to tell: the computer stays on */ } },
+    act: (kind) => { clean(); try { const n = idle(); if (n === null || n > PRESENT) action(kind); } catch (_) { /* nobody to tell: the computer stays on */ } },
   });
   if (failed || result === "cannot") pause(1000); // leave startKeeper the time to read why before the report goes
 }
@@ -260,11 +272,12 @@ function startKeeper(stateFile) {
   return { ok: false, method, why: "the keeper gave no answer" };
 }
 
-module.exports = { power, screenOff, startKeeper, held };
+module.exports = { power, screenOff, startKeeper, held, idle };
 
 // ---- tests
 
 async function test() { // node awake.js --test : nothing here sleeps, shuts down or turns the screen off
+  require("assert").strictEqual(idle("darwin", () => '  | |   "HIDIdleTime" = 61000000000\n'), 61000); require("assert").strictEqual(idle("win32", () => "4200\r\n"), 4200); require("assert").strictEqual(idle("linux"), null);
   const assert = require("assert"), t = fs.mkdtempSync(path.join(os.tmpdir(), "awake-"));
 
   // The loop, with a fake clock and fake actions. `steps[i]` is what the state file says at turn i.

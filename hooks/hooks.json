@@ -118,7 +118,7 @@
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
             ],
-            "timeout": 10
+            "timeout": 40
           }
         ]
       }

@@ -14,6 +14,9 @@ const sleep = (ms) => new Promise((d) => setTimeout(d, ms));
 const until = async (ok) => { for (let i = 0; i < 60 && !ok(); i++) await sleep(500); return ok(); };
 
 (async () => {
+  const idle = awake.idle();
+  console.log(`last touched: ${idle} ms ago`);
+  if (process.platform !== "linux") assert(Number.isFinite(idle), "the system says when it was last touched");
   const t = fs.mkdtempSync(path.join(os.tmpdir(), "awake-proof-")), state = path.join(t, "state.json");
   const write = (s) => fs.writeFileSync(state, JSON.stringify(s));
   process.env.COLINDO_AWAKE_TICK = "200";

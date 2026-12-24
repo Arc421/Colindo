@@ -19,9 +19,11 @@ Somebody worked alone at night and says a task is finished. The user is asleep a
 
 PASS means that you saw the proof yourself and found nothing wrong that matters. No "to keep an eye on", no "should work": in doubt, FAIL. Something the proof needs and that you could not check goes on the last line, and makes it a FAIL. What nobody asked for is not a failure.
 
+The brief says "Blocked by: …": check that it is true, and that nobody but the user can unblock it (their account, their permission, a file only they have). It is: BLOCKED. There is a way that respects what the user allowed: FAIL, and say which.
+
 Answer in this form. The first and last lines stay in English, exactly so, since a program reads them:
 
-Night check <number or final>: PASS or FAIL | what proves it, in one sentence
+Night check <number or final>: PASS, FAIL or BLOCKED | what proves it, in one sentence
 - <what you did>: <what came out>
 - (FAIL) <what is wrong, where, and how to see it again>
 Not checked: nothing (or what you could not check, and why)

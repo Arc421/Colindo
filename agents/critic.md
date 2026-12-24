@@ -19,3 +19,4 @@ Answer briefly, in the language of the brief:
 1. "Goal reached: yes | partly | no", with the reason in one sentence.
 2. One line per remark, the most serious first: "[major|minor] where: the problem, the proof (command, output, exact place), the consequence". Major = goal missed, wrong, broken, dangerous or unusable. The rest is minor.
 3. "Checked: … | Could not check: …"
+4. Last line, always in English and in this form, since a program reads it: `Verdict: <number> major, <number> minor`
