@@ -19,7 +19,7 @@ http.createServer((q,r)=>{let b="";q.on("data",d=>b+=d);q.on("end",()=>{
   const has=(j.tools||[]).some(t=>t.name==="Bash");
   if(/Somebody worked alone at night/.test(sys+all)){const n=/Night check (\w+)/.exec(all)[1];out=`Night check ${n}: PASS | prints 3\nNot checked: nothing`;log.push(["checker "+n,""]);}
   else if(/You receive a goal and a finished piece/.test(sys+all)){out="Goal reached: yes, it counts.\nChecked: all\nVerdict: 0 major, 0 minor";log.push(["critic",""]);}
-  else if(has&&(j.tools||[]).some(t=>t.name==="Agent"||t.name==="Task")){log.push(["-> "+(i?JSON.stringify(steps[i-1]).slice(0,110):"prompt"),lastm.slice(-1500)]);out=steps[i++]||"END";}
+  else if(has&&(j.tools||[]).some(t=>t.name==="Agent"||t.name==="Task")){log.push(["-> "+(i?(JSON.stringify(steps[i-1])||"").slice(0,110):"prompt"),lastm.slice(-1500)]);out=steps[i++]||"END";}
   else out="ok";
   const u={input_tokens:10,output_tokens:5},id="msg_"+Math.random().toString(36).slice(2),tool=typeof out!=="string";
   const block=tool?{type:"tool_use",id:"toolu_"+Math.random().toString(36).slice(2),name:out.name,input:{}}:{type:"text",text:""};
@@ -27,10 +27,10 @@ http.createServer((q,r)=>{let b="";q.on("data",d=>b+=d);q.on("end",()=>{
    ["content_block_delta",{index:0,delta:tool?{type:"input_json_delta",partial_json:JSON.stringify(out.input)}:{type:"text_delta",text:out}}],["content_block_stop",{index:0}],["message_delta",{delta:{stop_reason:tool?"tool_use":"end_turn",stop_sequence:null},usage:u}],["message_stop",{}]];
   if(j.stream){r.setHeader("content-type","text/event-stream");for(const[t,d]of ev)r.write(`event: ${t}\ndata: ${JSON.stringify({type:t,...d})}\n\n`);r.end();}
   else{r.setHeader("content-type","application/json");r.end(JSON.stringify({id,type:"message",role:"assistant",model:j.model,content:[tool?{...block,input:out.input}:{type:"text",text:out}],stop_reason:tool?"tool_use":"end_turn",usage:u}));}
-})}).listen(8799,"127.0.0.1",()=>{
-  const env={PATH:process.env.PATH,HOME:cfg,CLAUDE_CONFIG_DIR:cfg,ANTHROPIC_BASE_URL:"http://127.0.0.1:8799",ANTHROPIC_API_KEY:"sk-ant-fake",CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:"1"};
+})}).listen(0,"127.0.0.1",function(){const port=this.address().port;
+  const env={PATH:process.env.PATH,HOME:cfg,CLAUDE_CONFIG_DIR:cfg,ANTHROPIC_BASE_URL:"http://127.0.0.1:"+port,ANTHROPIC_API_KEY:"sk-ant-fake",CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:"1"};
   const p=spawn("claude",["-p","Refais tout le compteur cette nuit, je vais me coucher, je regarde demain matin.","--plugin-dir",plugin,"--model","claude-opus-5-6","--allowedTools",`Bash(node:*)`,"Bash(npm:*)","Write","Agent"],{cwd:work,env,stdio:["ignore","pipe","pipe"]});
-  let o="";p.stdout.on("data",d=>o+=d);p.stderr.on("data",d=>o+=d);const t=setTimeout(()=>p.kill(),150000);
+  let o="";p.stdout.on("data",d=>o+=d);p.stderr.on("data",d=>o+=d);const t=setTimeout(()=>p.kill(),150000);process.on("exit",()=>p.kill());
   p.on("error",e=>{console.log("skipped: the claude command is not here ("+e.code+")");process.exit();});
   p.on("close",()=>{clearTimeout(t);
     if(process.argv.includes("--show"))for(const[a,b]of log)console.log("\n### "+a+"\n"+b.trim());
