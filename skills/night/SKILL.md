@@ -81,4 +81,6 @@ One line to their phone too, if a notification tool is there (PushNotification).
 
 They look in and ask for more: write it as tasks with their proof, `N add <file>`, and go on.
 
+The computer restarted, or they want it to go on longer: `N until 2h` (or an hour), then carry on from the next step. Time lost in a cut is not given back by itself.
+
 They say stop, or want to take over: `N stop` (it only works once they have written), then where things stand, in a few lines.
