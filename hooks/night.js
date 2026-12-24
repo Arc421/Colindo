@@ -168,7 +168,7 @@ function onPrompt(e, level) {
     update(e.session_id, (x) => { x.user = Date.now(); });
     return "Colindo night mode is on and the user just wrote. Answer in one or two lines, then go on. They ask for something more: write it as tasks with their proof, and `" + cli() + " add <that file>`. They want it to last longer, or the computer restarted and time was lost: `" + cli() + " until 2h` (or an hour). They want to stop or take over: run `" + cli() + " stop`.\n" + summary(s);
   }
-  if (wake) return "No night is active: delete this wake-up and answer nothing else.";
+  if (wake) return "No night is active: delete every Colindo wake-up (CronList) and answer nothing else.";
   if (s && s.status === "ended") update(e.session_id, (x) => { x.user = Date.now(); }); // the user is back: the computer must not go to sleep under their hands
   return ["full", "strict"].includes(level) && !/^\s*\/colindo:night\b/.test(e.prompt) && !(s && s.status === "planned") && leaves(e.prompt) ? (cfg.note(e.session_id, "n+"), OFFER) : (offered(e.session_id) && cfg.note(e.session_id, "n-"), "");
 }
@@ -310,7 +310,7 @@ function start(id, s, anyway, now = Date.now()) {
 
 const REPORT = "The computer has done its part. Write the report now, in the user's language, short, in plain words, in this order: " +
   "1. one sentence: is what they asked for finished, and did it go well. 2. What was dropped, held back or waits for their yes, if any, first and clearly. 3. What was done, one line per task, and what it changes for them. " +
-  "4. The figures: time, agents, checks. 5. How to try it, step by step. Never call finished what is not. Then one line to their phone if a notification tool is there, and delete the wake-up.";
+  "4. The figures: time, agents, checks. 5. How to try it, step by step. Never call finished what is not. Then one line to their phone if a notification tool is there, and delete every wake-up of this night (CronList).";
 
 function end(id, s, now = Date.now()) {
   const n = next(s, now);

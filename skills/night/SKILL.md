@@ -46,7 +46,7 @@ Then try everything the night needs, now that somebody can still say yes: start 
 
 Fix what fails, or change the plan with them. Then `N start`. It refuses on battery, or in a permission mode that would stall: tell them what to change, in one sentence, and start again.
 
-If a tool can wake this session up later (CronCreate, or a delayed message to this chat), set one every 30 minutes, with "Colindo night wake-up: go on" as its text: it restarts the work after a network failure. It is deleted at the end.
+If a tool can wake this session up later (CronCreate, or a delayed message to this chat), set one every 30 minutes, with "Colindo night wake-up: go on" as its text: it restarts the work after a network failure. One is enough: after a restart, look at what is already set (CronList). It is deleted at the end.
 
 Last words to the user, three lines at most: it has started, when it ends, what they must leave as it is (computer plugged in, lid open, Claude open). Nothing after that until a task is finished.
 
@@ -77,7 +77,7 @@ Not everything is done: the first sentence says so, with the number, and the dro
 
 Then the receipt: `node "${CLAUDE_PLUGIN_ROOT}/scripts/receipt.js"` says how, its path goes at the end of the report.
 
-One line to their phone too, if a notification tool is there (PushNotification). Delete the wake-up. Then stop: the computer does what was asked ten minutes later, unless they write.
+One line to their phone too, if a notification tool is there (PushNotification). Delete every wake-up of this night (CronList: a restart can leave two). Then stop: the computer does what was asked ten minutes later, unless they write.
 
 They look in and ask for more: write it as tasks with their proof, `N add <file>`, and go on.
 
