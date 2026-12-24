@@ -15,7 +15,7 @@ The details behind the [README](../README.md). For what it reads, keeps and send
 | `colindo:critic` | Opus, medium | read, shell | judge whether the result reaches the goal, without the reasoning |
 | `colindo:tester` | Sonnet, medium (Haiku for a simple check) | files, shell | use a web page like a visitor: clicks, forms, hidden errors, phone width |
 
-The critic can start the tester itself when the result has a web page. None of them has a connector or a skill. Night mode adds `colindo:checker` (Sonnet, effort high). The audit adds two, read-only: `colindo:audit-worker` (Haiku) and `colindo:audit-engineer` (Sonnet, effort high, with the web).
+The critic can start the tester itself when the result has a web page. None of them has a connector or a skill. Night mode and `/colindo:check` add `colindo:checker` (Sonnet, effort high). The audit adds two, read-only: `colindo:audit-worker` (Haiku) and `colindo:audit-engineer` (Sonnet, effort high, with the web).
 
 Without Colindo, a general-purpose agent leaves with everything:
 
@@ -39,6 +39,28 @@ If it really needs a connector, add a line "Connector: <name>" to the brief.
 4. **Failure**: Haiku fails, we try again on Sonnet with the reason. Sonnet fails, the orchestrator explains and asks before trying itself.
 5. **Independent critic**: for non-trivial development or creation, `colindo:critic` gets the main goal and the result, nothing else: no reasoning, choices or doubts. The orchestrator judges its remarks against the request. 3 passes at most; if only minor points are left, it stops and reports them.
 6. **Report**: `Task: … | Status: done / partial / failed | Proof: …`, then the state of things and the next steps.
+
+## The day: questions first, no "done" without a try
+
+At levels `full` and `strict`. Four things, all in `hooks/day.js` except the last.
+
+| What | How |
+|---|---|
+| Questions first | a message that asks for something to be made gets a note: list the choices left open, ask if there is one. The first file written without any question is refused, once per session: Claude asks, or writes again if nothing is open |
+| The lock on "done" | code or a page changed and nothing run since: the answer is sent back once, to try it. Reading, moving or formatting files does not count as trying, nor does a command that failed |
+| The record | each command that worked, with its time: the program and at most two plain arguments. Never the whole command, which can hold a password |
+| The receipt | `scripts/receipt.js` makes one page from what Claude tried and did not, and adds the record itself. The title is computed: one failure gives "Not finished", one thing left untried gives "Not everything was tried" |
+
+<details>
+<summary>What it does not do</summary>
+
+- Something ran is not the same as it is right. The lock stops the bare "done"; `/colindo:check`, the critic and your own eyes do the rest.
+- It sends Claude back once per message, not until it works. A lock without a way out would trap you when something cannot be tried here.
+- A word or a colour changed in a page, a note or a text file, does not trigger it. Nor does "do not test".
+- What asks for something to be made is guessed from words, in English, French and a few others. A clear request with a file name in it goes straight through.
+- What the receipt says was tried is Claude's word. Only the last list is Colindo's.
+
+</details>
 
 ## Night mode
 
@@ -92,13 +114,13 @@ It stores nothing more: it rereads the conversation Claude Code already keeps on
 
 ## Your brain
 
-What lasts beyond a conversation goes into your own notes. Link the ones you have with `/colindo:link-brain`, or let `/colindo:create-brain` make a folder of Markdown notes: an index, preferences, decisions, lessons, projects, people. Any Markdown editor opens it.
+What lasts beyond a conversation goes into your own notes. Say "link my notes" for the ones you have, or "make me a brain" for a new folder of Markdown notes: an index, preferences, decisions, lessons, projects, people. Any Markdown editor opens it.
 
 Colindo reads it when the topic calls for it, and writes there what lasts (decisions, preferences, lessons) plus whatever you ask it to note, and says so. It is told never to write a password, key or bank detail there.
 
 ## Your taste
 
-Popular design skills apply their author's taste. `/colindo:taste` learns yours. If you have a brain, it starts by itself with what your notes, sites and brands already show, opening the real pages since notes get old; then it asks what is missing. No brain: it asks straight away, with reference images. After that it learns from a site you like, a picture, a "too AI" said in passing. It keeps one short file per use (a brand, a kind of document, a side project) in Claude's config folder on your machine, copied into your brain if you linked one so that your other computers have it, creates a new one when two tastes do not go together, and asks for a reference when a project has no style yet.
+Popular design skills apply their author's taste. Colindo learns yours. If you have a brain, it starts by itself with what your notes, sites and brands already show, opening the real pages since notes get old; then it asks what is missing. No brain: it asks straight away, with reference images. After that it learns from a site you like, a picture, a "too AI" said in passing. It keeps one short file per use (a brand, a kind of document, a side project) in Claude's config folder on your machine, copied into your brain if you linked one so that your other computers have it, creates a new one when two tastes do not go together, and asks for a reference when a project has no style yet.
 
 ## The guard before a push
 
@@ -131,7 +153,7 @@ A command or a connector returns more than 16,000 characters? The full output go
 - The output of a failed command is not reduced: Claude Code does not allow it.
 - Errors are spotted by words: some may be missing.
 - The files stay on your machine. A session's folder is removed once it has received nothing for 7 days, when a session starts or resumes, or at the next large output.
-- What it saved: `node hooks/outputs.js --report <plugin data folder>`, also given by `/colindo:audit light`.
+- What it saved: `node hooks/outputs.js --report <plugin data folder>`, also given when you ask what Colindo saved.
 
 </details>
 
@@ -175,8 +197,9 @@ It started with a bill: on 15 December 2026, one user's sessions had started 152
 | `SessionStart` | the method in a few sentences, and the linked brain | medium |
 | | alert if the model was never audited on this machine | full |
 | | after compaction, the memory | medium |
-| `UserPromptSubmit` | delegation reminder, only if the request looks like several tasks; new rules when the level changes; setup offered once | low |
-| | night mode, if the message leaves Claude alone | full |
+| `UserPromptSubmit` | delegation reminder, only if the request looks like several tasks; new rules when the level changes; one line of welcome, once | low |
+| | night mode, if the message leaves Claude alone; questions first, if something has to be made | full |
+| `PreToolUse` (file changes, questions), `PostToolUse`, `Stop` | questions first, the lock on "done", what really ran | full |
 | `PreToolUse` (Agent, Task) | agent checks | low |
 | `PreToolUse` (Bash, PowerShell) | the guard, only for a `git push` | low |
 | `PreToolUse` (Bash, PowerShell, `mcp__*`, questions, plans), `PermissionRequest`, `Stop`, `StopFailure` | night mode, only while a night runs | low |
@@ -194,8 +217,10 @@ Settings are in `colindo/config.json` in Claude's config folder (`~/.claude`), c
 <summary>The tests</summary>
 
 ```bash
-for f in config colindo guard memory outputs doctor awake risky night; do node hooks/$f.js --test; done
+for f in config colindo day guard memory outputs doctor awake risky night; do node hooks/$f.js --test; done
+node scripts/receipt.js --test
 node tests/test_awake.js         # the system sees the request to stay awake
+node tests/test_day.js           # a day in the real Claude Code, with a scripted model
 node tests/test_night.js         # a whole night in the real Claude Code, with a scripted model
 python3 tests/test_scripts.py   # py -3 on Windows
 python3 tests/test_images.py

@@ -4,20 +4,21 @@
 
 **Claude does the work. Colindo makes sure it is done, checked, and not forgotten.**
 
-A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.6.1` · [MIT](LICENSE) · tested on Linux, Windows and macOS · [colindo.arc421.fr](https://colindo.arc421.fr)
+A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.7.0` · [MIT](LICENSE) · tested on Linux, Windows and macOS · [colindo.arc421.fr](https://colindo.arc421.fr)
 
 ## In short
 
-You ask Claude for something. With Colindo at level `full`, it:
+You install it, and that is all. You ask Claude for something as usual, and it:
 
 - **asks before guessing**, with a few cards, when your request leaves a real choice open;
-- **checks its own work** before saying "done", and has it judged by an independent critic who never saw its reasoning;
+- **cannot say "done" without trying**: code changed and nothing run since, it is sent back to try it. An independent critic, who never saw its reasoning, judges what is big;
+- **gives you a [receipt](#is-it-really-finished)**: what was tried, what was not, what really ran;
 - **remembers** your decisions when a long conversation gets summarised;
 - **stops before a leak**: a password or a huge file about to go to GitHub, and you are asked first;
 - **spends less**, by sending the right small agent instead of one that loads everything;
 - **works while you sleep**, and has every task proved by an agent that did not do it ([night mode](#night-mode)).
 
-You write as usual. There is no command to learn.
+There is no command to learn, and nothing to set.
 
 ## Install
 
@@ -30,9 +31,19 @@ You need [Claude Code](https://code.claude.com/docs/en/setup) and [Node.js](http
 
 Optional: [Python](https://www.python.org) 3.8 or later for the images and the audit. To test pages, Colindo offers to install a free browser tool by Microsoft, and asks first.
 
-The first time you ask for some work, Colindo shows one card: how much do you want it to do? Choose `full` for everything described here. Until you choose, it stays at `medium`: memory and the push guard, without the questions and the critic.
+Then forget it. Everything described here is on. Too much, or too many questions? `/colindo:level medium` keeps the memory and the push guard, `/colindo:level off` stops everything.
 
-Something wrong? `/colindo:doctor` says what, and how to fix it. Changed your mind? `/colindo:uninstall` lists what it stored, and removes it on your yes.
+Something wrong? `/colindo:doctor` says what, and how to fix it. Changed your mind? Say "uninstall Colindo": it lists what it stored, and removes it on your yes.
+
+## Is it really finished?
+
+```text
+/colindo:check
+```
+
+On the work just done, or on any project, even one made long before Colindo. A fresh agent, who knows the goal and not how the work was made, uses it and tries to break it. Work of the day: what is wrong gets fixed, then checked again. Older work: you get the list, and nothing is touched without your yes.
+
+It ends with a receipt, a page you can keep, print or send to a client. It says what was tried and how, what was not and why, and it carries a list Claude cannot write: the commands that really ran, noted by Colindo as they went by. Big work gets its receipt without asking.
 
 ## Night mode
 
@@ -53,14 +64,14 @@ What cannot be undone (push, put online, send, delete, pay) waits for the mornin
 
 It starts by itself at levels `full` and `strict` when you say you are leaving, or with `/colindo:night`. It needs auto mode and the charger. It is new: start with a couple of hours.
 
-## Three things to try, at level `full`
+## Three things to try
 
 ```text
 Make me a landing page for my bakery
 ```
 It asks what matters, looks for real photos, builds the page, clicks through it like a visitor, and shows you the proof.
 
-It also builds to your taste, once it knows it. In our own trial it already knew its author's: one strong idea, a plain background, heavy type. A new install starts from zero: show it a few pages you like with `/colindo:taste`, and it learns from there.
+It also builds to your taste, once it knows it. In our own trial it already knew its author's: one strong idea, a plain background, heavy type. A new install starts from zero: show it a few pages you like, and it learns from there.
 
 ```text
 I am switching to my other computer, get everything ready
@@ -79,7 +90,7 @@ If a password is hiding in there, you hear about it before GitHub does.
 | `off` | nothing |
 | `low` | advice on heavy agents, a reminder to split big requests, and the guard before a push |
 | `medium` | low, plus memory after a summary, long outputs kept aside, and your notes |
-| `full` | medium, plus the method: questions, checks, page tests, your taste, up-to-date docs, critic, night mode when you leave |
+| `full`, from the start | medium, plus the method: questions, the lock on "done", page tests, your taste, up-to-date docs, critic, receipt, night mode when you leave |
 | `strict` | full, and agents that cost too much are refused, other plugins' too |
 
 The level holds for every session on your machine. Where your version of Claude Code supports it, a line above the prompt shows it, and one click changes it.
@@ -90,14 +101,14 @@ The level holds for every session on your machine. Where your version of Claude 
 
 ![The same hand held out above four rings of steel, copper, black and pale gold, floating in a circle](assets/agents.png)
 
-**Four agents that load only what they need.** `colindo:worker` (Haiku) searches and sorts, `colindo:coder` (Sonnet) writes code, `colindo:tester` (Sonnet) uses a web page in a headless browser, `colindo:critic` (Opus) judges the result against the goal, with nothing else in hand. A fifth, `colindo:checker` (Sonnet), only works at night.
+**Four agents that load only what they need.** `colindo:worker` (Haiku) searches and sorts, `colindo:coder` (Sonnet) writes code, `colindo:tester` (Sonnet) uses a web page in a headless browser, `colindo:critic` (Opus) judges the result against the goal, with nothing else in hand. A fifth, `colindo:checker` (Sonnet), tries to prove that finished work is not, for `/colindo:check` and at night.
 
 | Measured on 22 December 2026 | Without | With |
 |---|---|---|
 | Starting an agent | 87,385 tokens | 16,307 |
 | The same question, average of 3 runs | 114,477 tokens | 45,334 |
 
-Same model, same right answers, on one account with many connectors: with few, the gap shrinks. [Method and limits](benchmarks/2026-12-22.md). `/colindo:stats` gives your own figures.
+Same model, same right answers, on one account with many connectors: with few, the gap shrinks. [Method and limits](benchmarks/2026-12-22.md). Ask "what did Colindo save?" for your own figures.
 
 **It stays out of the way.** Below `strict`, it refuses nothing another plugin starts. One exception, at every level but `off`: a push must be a plain `git push`, so that it can be read before it leaves.
 
@@ -105,26 +116,33 @@ Same model, same right answers, on one account with many connectors: with few, t
 
 **What goes online, besides your conversation with Claude:** `git ls-remote` to your own remote before a push; your search words and the downloads when it looks for images (the five sites named at the end of this page); Anthropic's public model page during an audit or an update; and the pages Claude opens to read documentation or to test your site. Nothing goes to the author.
 
-**It is honest about its limits.** The method is an instruction, and Claude can stray from it; the guard, the memory, the output storage and the locks of night mode are code. The guard is a safety net, not a guarantee. [How it works, and what it misses](docs/how-it-works.md).
+**It is honest about its limits.** The method is an instruction, and Claude can stray from it; the lock on "done", the guard, the memory, the output storage and the locks of night mode are code. The lock knows that something ran, not that it is right: `/colindo:check` is there for that. The guard is a safety net, not a guarantee. [How it works, and what it misses](docs/how-it-works.md).
 
-<details>
-<summary>All the commands, if you want to force one</summary>
+**Five commands, all optional:**
 
 | Command | What it does |
 |---|---|
-| `/colindo:ask-me my idea` | questions you until no choice is left open, then starts |
+| `/colindo:check` | is it really finished? A fresh agent tries, a receipt tells |
 | `/colindo:night my project` | asks everything, then works alone until it is done and checked |
-| `/colindo:better-prompt opus my rough idea` | a clear prompt for the latest model, from Anthropic's own guide |
-| `/colindo:test my page` | uses the page like a visitor and returns the proof |
-| `/colindo:taste` | learns what you like, from your notes, your sites and reference images |
-| `/colindo:images dark concert crowd` | real free photos, textures or 3D models, with their credits |
-| `/colindo:docs library, question` | reads the documentation of the version you have |
-| `/colindo:handoff` | writes or picks up a handoff |
-| `/colindo:audit light` | finds what weighs your Claude setup down; nothing is changed without your OK |
-| `/colindo:update` | adapts the method to a new model |
-| `/colindo:link-brain`, `/colindo:create-brain` | your own notes, linked or created |
-| `/colindo:level`, `/colindo:setup` | how much it does |
-| `/colindo:stats`, `/colindo:doctor`, `/colindo:uninstall` | your figures, a check-up, a clean exit |
+| `/colindo:ask-me my idea` | questions you until no choice is left open, then starts |
+| `/colindo:level` | how much it does |
+| `/colindo:doctor` | a check-up of Colindo itself |
+
+<details>
+<summary>The rest has no command: it runs by itself, or when you ask in your own words</summary>
+
+| Say, for example | What it does |
+|---|---|
+| "test this page" | uses the page like a visitor and returns the proof |
+| "here is a site I like" | learns your taste, from your notes, your sites and reference images |
+| "find real photos of a dark concert crowd" | free photos, textures or 3D models, with their credits |
+| "how does this library do it?" | reads the documentation of the version you have |
+| "I am switching computer", "pick this up" | writes or resumes a handoff |
+| "turn this into a good prompt" | a clear prompt for the latest model, from Anthropic's own guide |
+| "link my notes", "make me a brain" | your own notes, linked or created |
+| "audit my Claude setup" | finds what weighs it down; nothing is changed without your OK |
+| "bring Colindo up to date with the new model" | adapts the method |
+| "what did Colindo save?", "uninstall Colindo" | your figures, a clean exit |
 
 </details>
 

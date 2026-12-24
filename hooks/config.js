@@ -1,9 +1,9 @@
 // config.js: Colindo's settings and per-session counters, shared by the hooks, the skills and the band.
-//   <claude config dir>/colindo/config.json          { level, language, setup, browserTests, brain: { kind, name, how } }
+//   <claude config dir>/colindo/config.json          { level, language, welcomed, browserTests, brain: { kind, name, how } }
 //   <claude config dir>/colindo/taste/<profile>.md    visual taste, one file per profile (skill colindo:taste)
 //   <claude config dir>/colindo/nights/<id>.json     night mode, one file per session (hooks/night.js); limits.json: the usage the band last saw
-//   <claude config dir>/colindo/sessions/<id>.log    one line per event: "a" = sub-agent started, "s N" = N tokens kept out, "l X" = level announced, "h" = advice given on a heavy agent
-// CLI: node config.js show | level <off|low|medium|full|strict> | language <name|auto> | setup done|later | browser-tests <on|off> | brain (JSON on stdin) | no-brain | create-brain <folder> | taste | uninstall [--yes] [plugin data folder]
+//   <claude config dir>/colindo/sessions/<id>.log    one line per event: "a" = sub-agent started, "s N" = N tokens kept out, "l X" = level announced, "h" = advice given on a heavy agent; the other letters belong to night.js (n) and day.js (p x q e k b)
+// CLI: node config.js show | level <off|low|medium|full|strict> | language <name|auto> | browser-tests <on|off> | brain (JSON on stdin) | no-brain | create-brain <folder> | taste | uninstall [--yes] [plugin data folder]
 const fs = require("fs"), path = require("path"), os = require("os");
 
 const LEVELS = ["off", "low", "medium", "full", "strict"];
@@ -42,9 +42,8 @@ const switchedOff = (e) => /^off$/i.test(process.env.COLINDO || "") || !!noColin
 
 function level(e) {
   if (switchedOff(e)) return "off";
-  const l = read().level;
-  if (LEVELS.includes(l)) return l;
-  return process.env.CLAUDE_CODE_REMOTE === "true" ? "full" : "medium"; // nothing chosen yet; a cloud chat is a new machine each time, it can never choose
+  const c = read();
+  return LEVELS.includes(c.level) ? c.level : c.setup === "later" ? "medium" : "full"; // "later": the answer given to the card of the versions before 1.7, which said medium
 }
 const atLeast = (e, min) => LEVELS.indexOf(level(e)) >= LEVELS.indexOf(min);
 
@@ -80,7 +79,7 @@ function linkBrain(b) {
 
 function createBrain(folder) {
   const d = path.resolve(String(folder || path.join(os.homedir(), "colindo-brain")).replace(/^~(?=$|[\\/])/, os.homedir()));
-  if (fs.existsSync(d) && fs.readdirSync(d).length) throw new Error(`${d} is not empty: link it with /colindo:link-brain, or pick another folder`);
+  if (fs.existsSync(d) && fs.readdirSync(d).length) throw new Error(`${d} is not empty: link it instead (colindo:brain skill), or pick another folder`);
   for (const s of ["projects", "people"]) fs.mkdirSync(path.join(d, s), { recursive: true });
   const day = new Date().toLocaleDateString("sv"); // local date, YYYY-MM-DD
   fs.writeFileSync(path.join(d, "index.md"), `# Brain
@@ -163,7 +162,7 @@ function uninstall(data, yes, backups) {
 
   const mine = list(dir());
   for (const f of mine) if ((f === "models-seen.json" || f === "limits.json" || (/^config\.json(\.\d+\.tmp)?$/.test(f) && !broken))) add("settings", path.join(dir(), f), look(path.join(dir(), f)));
-  for (const [sub, what, match] of [["sessions", "session counters", /\.log$/], ["nights", "nights", /\.json(\.awake|\.\d+\.tmp)?$/], ["taste", "taste profiles", /\.md$/]]) {
+  for (const [sub, what, match] of [["sessions", "session counters", /\.log$/], ["nights", "nights", /\.json(\.awake|\.\d+\.tmp)?$/], ["receipts", "receipts", /\.html$/], ["taste", "taste profiles", /\.md$/]]) {
     if (!mine.includes(sub) || (broken && sub === "taste")) continue;
     for (const f of list(path.join(dir(), sub))) if (match.test(f)) add(what, path.join(dir(), sub, f), look(path.join(dir(), sub, f)));
   }
@@ -199,12 +198,11 @@ module.exports = { LEVELS, DAYS, dir, file, read, save, level, atLeast, damaged,
 function test() { // node config.js --test
   const assert = require("assert"), t = fs.mkdtempSync(path.join(os.tmpdir(), "cfg-"));
   delete process.env.COLINDO; delete process.env.CLAUDE_CODE_REMOTE; process.env.CLAUDE_CONFIG_DIR = t;
-  assert.strictEqual(level(), "medium", "nothing chosen yet");
-  process.env.CLAUDE_CODE_REMOTE = "true"; assert.strictEqual(level(), "full"); delete process.env.CLAUDE_CODE_REMOTE;
+  assert.strictEqual(level(), "full", "nothing chosen yet"); save({ setup: "later" }); assert.strictEqual(level(), "medium"); save({ setup: undefined });
   save({ level: "strict" }); assert(atLeast({}, "full")); save({ level: "low" }); assert.strictEqual(level(), "low");
   assert(atLeast({}, "low") && !atLeast({}, "medium"));
   save({ language: "French" }); assert.deepStrictEqual(read(), { level: "low", language: "French" }, "other settings kept");
-  save({ level: "nonsense" }); assert.strictEqual(level(), "medium");
+  save({ level: "nonsense" }); assert.strictEqual(level(), "full");
   process.env.COLINDO = "OFF"; assert.strictEqual(level(), "off"); delete process.env.COLINDO;
   for (const f of [".no-colindo"]) { fs.writeFileSync(path.join(t, f), ""); assert.strictEqual(level({ cwd: t }), "off"); assert.strictEqual(level({ cwd: path.join(t, "a", "b") }), "off", "subfolders too"); fs.rmSync(path.join(t, f)); }
   for (const l of ["a", "s 1200", "a", "l low", "s 300", "l full"]) note("../x", l);
@@ -222,7 +220,7 @@ function test() { // node config.js --test
   process.env.CLAUDE_CONFIG_DIR = u; delete process.env.CLAUDE_PLUGIN_DATA;
   const put = (p, c = "x") => (fs.mkdirSync(path.dirname(p), { recursive: true }), fs.writeFileSync(p, c), p);
   const mine = createBrain(path.join(dir(), "taste", "my brain")), note1 = put(path.join(mine, "note.md"));
-  const gone = [put(path.join(dir(), "nights", "s.json")), put(path.join(dir(), "limits.json")), put(path.join(dir(), "taste", "a.md")), put(log("s")), put(path.join(data, "outputs", "s", "o.txt")), put(path.join(data, "models-audited.txt"))];
+  const gone = [put(path.join(dir(), "nights", "s.json")), put(path.join(dir(), "limits.json")), put(path.join(dir(), "receipts", "r.html")), put(path.join(dir(), "taste", "a.md")), put(log("s")), put(path.join(data, "outputs", "s", "o.txt")), put(path.join(data, "models-audited.txt"))];
   const stays = [note1, put(path.join(outside, "precious.txt")), put(path.join(data, "runs", "report.md"))];
   fs.symlinkSync(outside, path.join(data, "outputs", "link"), "junction"); // a junction needs no rights on Windows
   assert.deepStrictEqual(brainFolders({ how: `Notes in ${mine}. Read index.md first.` }), [mine], "brain linked by hand");
@@ -236,10 +234,10 @@ function test() { // node config.js --test
   fs.writeFileSync(file(), "{broken"); put(path.join(dir(), "taste", "b.md")); uninstall(data, true); assert(fs.existsSync(file()) && fs.existsSync(path.join(dir(), "taste", "b.md")), "damaged settings: kept");
   put(path.join(u, "plugins", "data", "colindo-x", "models-audited.txt")); assert.strictEqual(dataDirs("${CLAUDE_PLUGIN_DATA}").length, 1, "found without the variable");
   process.env.CLAUDE_CONFIG_DIR = t;
-  fs.writeFileSync(file(), "{broken"); assert.throws(() => save({ level: "low" })); assert.strictEqual(fs.readFileSync(file(), "utf8"), "{broken"); assert.strictEqual(level(), "medium");
+  fs.writeFileSync(file(), "{broken"); assert.throws(() => save({ level: "low" })); assert.strictEqual(fs.readFileSync(file(), "utf8"), "{broken"); assert.strictEqual(level(), "full");
   // what the skills read: one line for a change, the level really in force for "show"
   const run = (args, env) => require("child_process").execFileSync(process.execPath, [__filename, ...args], { encoding: "utf8", cwd: t, env: { ...process.env, CLAUDE_CONFIG_DIR: path.join(t, "cli"), CLAUDE_CODE_REMOTE: "", ...env } }).trim();
-  let shown = JSON.parse(run(["show"])); assert(shown.level === "medium" && !shown.levelChosen && shown.language.startsWith("auto"));
+  let shown = JSON.parse(run(["show"])); assert(shown.level === "full" && !shown.levelChosen && shown.language.startsWith("auto"));
   assert.strictEqual(run(["level", "strict"]), "Saved: level strict."); assert.strictEqual(run(["language", "French"]), "Saved: language French.");
   shown = JSON.parse(run(["show"])); assert(shown.level === "strict" && shown.levelChosen && shown.language === "French");
   assert.strictEqual(JSON.parse(run(["show"], { COLINDO: "off" })).level, "off"); assert(run(["level", "full"], { COLINDO: "off" }).includes("stays off"));
@@ -250,14 +248,13 @@ function cli([cmd, ...rest]) {
   const v = rest.join(" ").trim();
   if (cmd === "level") { const l = v.toLowerCase(); if (!LEVELS.includes(l)) throw new Error("level: " + LEVELS.join(", ")); save({ level: l }); }
   else if (cmd === "language") { if (!v) throw new Error("language: a name, or auto"); save({ language: v.toLowerCase() === "auto" ? undefined : v.slice(0, 40) }); }
-  else if (cmd === "setup" && /^(done|later)$/.test(v)) save({ setup: v });
   else if (cmd === "browser-tests" && /^(on|off)$/.test(v)) save({ browserTests: v });
   else if (cmd === "brain") linkBrain(JSON.parse(fs.readFileSync(0, "utf8")));
   else if (cmd === "no-brain") save({ brain: undefined });
   else if (cmd === "uninstall") return console.log(uninstall(rest.filter((a) => !/^--(yes|backups)$/.test(a)).join(" "), rest.includes("--yes"), rest.includes("--backups")));
   else if (cmd === "taste") return console.log(JSON.stringify(taste(), null, 2));
   else if (cmd === "create-brain") console.log("created " + createBrain(v));
-  else if (cmd !== "show") throw new Error("show | level | language | setup done|later | browser-tests on|off | brain | no-brain | create-brain | taste | uninstall [--yes] [--backups]");
+  else if (cmd !== "show") throw new Error("show | level | language | browser-tests on|off | brain | no-brain | create-brain | taste | uninstall [--yes] [--backups]");
   const c = read(), now = level({ cwd: process.cwd() });
   if (cmd !== "show") return console.log(`Saved: ${cmd}${v && cmd !== "create-brain" ? " " + v : ""}.` + (cmd === "level" && now !== c.level ? ` Colindo stays ${now} here: COLINDO=off or a .no-colindo file.` : ""));
   console.log(JSON.stringify({ file: file(), language: "auto (the user's)", ...c, level: now, levelChosen: LEVELS.includes(c.level) }, null, 2));

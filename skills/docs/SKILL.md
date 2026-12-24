@@ -2,6 +2,7 @@
 name: docs
 description: Reads the current documentation of a library, tool or API, for the version really installed, before writing code with it. Run it on your own, without asking, if the Colindo method is in the context (level full or strict) and the code relies on an API that may have changed, that you are not certain of, or whose installed version is newer than the one you know, or when a call fails with an unknown, removed or deprecated name. Also when the user asks how a library works.
 argument-hint: "[library and question]"
+user-invocable: false
 ---
 
 # /colindo:docs

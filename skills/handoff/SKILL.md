@@ -2,6 +2,7 @@
 name: handoff
 description: Writes or resumes a handoff, a short note that lets another chat, computer or person continue the work without asking anything again. Write one when the user says they are changing computer or chat, stopping for the day, or passing the work on. Resume one when they give a handoff (pasted text, file, link, name of a note) or say "here is the handoff", "continue this", "pick up where we left off".
 argument-hint: "[resume] [name of the work]"
+user-invocable: false
 ---
 
 # /colindo:handoff

@@ -1,24 +1,27 @@
-// colindo.js v1.6.1: the Colindo method. What runs depends on the level (hooks/config.js):
+// colindo.js v1.7.0: the Colindo method. What runs depends on the level (hooks/config.js):
 //   off     nothing.
 //   low     sub-agents only: advice on Agent calls that load everything, and a delegation reminder when the request holds several tasks; plus the guard before a git push (guard.js).
 //   medium  low + memory after compaction (memory.js) + large outputs (outputs.js) + the linked brain.
-//   full    medium + the method: ask-me, goal, try / check / fix loop, web tests, independent critic, night mode offered when the user leaves (night.js).
+//   full    (the default) medium + the method: ask-me, goal, try / check / fix loop, web tests, independent critic, receipt; questions first and the lock on "done" (day.js); night mode offered when the user leaves (night.js).
 //   strict  full + agent calls that cost too much are refused, those of other plugins included.
 // Agents: worker (haiku), coder (sonnet), tester (sonnet or haiku), with an explicit effort. One exception: colindo:critic, on Opus, who sees only the goal and the result.
 // Switch: /colindo:level, COLINDO=off, or a .no-colindo file in the session folder.
-const fs = require("fs"), path = require("path"), cfg = require("./config.js"), night = require("./night.js");
+const fs = require("fs"), path = require("path"), cfg = require("./config.js"), night = require("./night.js"), day = require("./day.js");
 
-const METHOD = "Colindo method. Aim: a checked result without wasted tokens; how you get there is up to you. " +
-  "Work request that is vague, or missing a choice that changes the result: run the colindo:ask-me skill before acting. " +
+const METHOD = "Colindo method. Aim: a checked result without wasted tokens; how you get there is up to you. The user writes plainly and never has to name a skill: running them is your job. " +
+  "Something to make or change, and a choice that would change the result is not stated: run the colindo:ask-me skill before acting. In doubt, run it. Clear request, or a small follow-up: start. " +
   "Set the goal and how to check it, then try, check, fix (3 attempts at most) and show the proof. " +
-  "Web page created or changed, beyond a word or a colour: run the colindo:test skill. " +
+  "Web page created or changed, beyond a word or a colour: colindo:test. " +
   "Visual work: colindo:taste first, colindo:images when it needs a real picture, texture or 3D model; a reaction to a visual is a lesson for colindo:taste. " +
-  "Code relying on an API you are not certain of, or on a library installed in a version newer than the one you know: colindo:docs. A handoff given, or work started elsewhere: colindo:handoff. The user writes plainly and never has to name a skill: running them is your job. " +
+  "Code relying on an API you are not certain of, or on a library installed in a version newer than the one you know: colindo:docs. A handoff given, or work started elsewhere: colindo:handoff. " +
+  "They say where their notes are, or want what lasts to be remembered: colindo:brain. " +
   "Several things to do or fix: split them first by file or area. Parts that touch different files go out together, one agent each, in one message (colindo:worker, colindo:coder), " +
   "as soon as a part is worth more than a handful of tool calls; do yourself what is tiny, shares a file, or needs what only you know or can reach. " +
   "Never just wait for a build, a render or a download: run it in the background and move another part forward. " +
-  "Non-trivial development or creation: have colindo:critic review the result, giving it only the main goal and the result, never your reasoning; " +
-  "judge its remarks against the request. The user leaves you alone with long work, in whatever words or language (tonight, while I am out, do not wait for me): run the colindo:night skill before anything else.";
+  "Non-trivial development or creation: have colindo:critic review the result, giving it only the main goal and the result, never your reasoning; judge its remarks against the request; " +
+  `then write the receipt (\`node "${path.join(__dirname, "..", "scripts", "receipt.js")}"\` says how) and give its path. ` +
+  "The user asks whether something is really finished, or doubts it: colindo:check. " +
+  "They leave you alone with long work, in whatever words or language (tonight, while I am out, do not wait for me): colindo:night before anything else.";
 const EXTRACT = "Large log, data or page: extract what you need with a script or a search instead of reading it all.";
 const REMINDER = "Colindo: this request seems to hold several tasks. Split them by file or area before starting, and say the split in one line. Send out together, in one message, " +
   "the parts that touch different files and are worth more than a handful of tool calls: colindo:worker (haiku) or colindo:coder (sonnet). Keep the rest, and move it forward while they work. " +
@@ -26,8 +29,7 @@ const REMINDER = "Colindo: this request seems to hold several tasks. Split them 
   "Haiku fails: run it again on sonnet with the reason it failed. Sonnet fails: tell the user why and ask before " +
   "trying yourself. Only at the end: one line per task, \"Task: … | Status: done / partial / failed | " +
   "Proof: …\", then the state of things and the next steps.";
-const SETUP = "Colindo has just been installed on this machine and is not set up. If this message asks for work, run the colindo:setup skill first (one card), then do the work at the level chosen. " +
-  "If it is a greeting or a quick question, just answer: this note comes back with the next messages, three times at most.";
+const WELCOME = "Colindo is on. Nothing to learn, nothing to set: it asks when a choice is open, tries its work before calling it done, and keeps your decisions. /colindo:check asks \"is it really finished?\", /colindo:level turns it down or off.";
 
 const NO_MODEL = new Set(["web-fetch", "claude-code-guide", "statusline-setup"]); // tools dressed up as agents
 // Agents whose frontmatter sets model and effort: nothing to ask of the call.
@@ -80,10 +82,8 @@ function onPrompt(e) {
     const alone = night.onPrompt(e, level);
     if (alone) out.push(alone);
     else if (severalTasks(e.prompt)) out.push(REMINDER);
-    // Cloud chats start on a new machine every time: the offer would come back in each of them.
-    if (process.env.CLAUDE_CODE_REMOTE !== "true" && !["done", "later"].includes(cfg.read().setup) && (cfg.read().offers || 0) < 3) {
-      if (!/^\s*\/colindo:/.test(e.prompt)) { out.push(SETUP); try { cfg.save({ offers: (cfg.read().offers || 0) + 1 }); } catch (_) { out.pop(); } } // cannot be remembered: do not offer it at every message
-    }
+    const ask = day.onPrompt(e, level, !!alone);
+    if (ask) out.push(ask);
   }
   return say("UserPromptSubmit", out.join("\n"));
 }
@@ -132,7 +132,7 @@ function newModel(model) {
   try {
     const f = path.join(folder, "models-audited.txt");
     if (fs.existsSync(f)) return fs.readFileSync(f, "utf8").split(/\r?\n/).includes(name) ? "" :
-      `New model since the last audit: ${name}. Run /colindo:update to adapt the method, then /colindo:audit for your setup.`;
+      `New model since the last audit: ${name}. Tell the user in one line, and offer to adapt Colindo to it (colindo:update skill), then to audit their setup (colindo:audit).`;
     fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(f, [name, "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2"].join("\n") + "\n");
   } catch (_) { /* an alert never blocks a session */ }
@@ -146,7 +146,10 @@ function run(e) {
     cfg.note(e.session_id, "l " + level);
     const news = e.source === "startup" && level !== "off" && cfg.atLeast(e, "full") && newModel(e.model), text = say(event, rules(level));
     const hurt = cfg.damaged() && `Colindo cannot read its settings, so it runs at level ${level}. /colindo:doctor says how to repair them.`;
-    return hurt || news ? { ...text, systemMessage: hurt || news } : text;
+    let hello = "";
+    if (!hurt && level !== "off" && e.source === "startup" && process.env.CLAUDE_CODE_REMOTE !== "true" && !cfg.read().welcomed) // a cloud chat is a new machine every time
+      try { cfg.save({ welcomed: true }); hello = WELCOME; } catch (_) { /* cannot be remembered: not said at every start */ }
+    return hurt || news || hello ? { ...text, systemMessage: hurt || hello || news } : text;
   }
   if (event === "UserPromptSubmit") return onPrompt(e);
   if (level === "off") return null;
@@ -216,12 +219,11 @@ function test() { // node colindo.js --test
   assert(start().includes("mcp: Notes") && start().includes("Reply in French.")); cfg.save({ level: "low" }); assert.strictEqual(start(), "Reply in French."); cfg.save({ level: "full" });
   assert(start().length < 3100, "start text is paid at every session: " + start().length);
 
-  // setup: offered once, on a real machine only
-  assert.strictEqual(up("hello"), ""); delete process.env.CLAUDE_CODE_REMOTE;
-  for (let i = 0; i < 3; i++) assert(up("hello").includes("colindo:setup"), "a greeting does not use up the card"); assert.strictEqual(up("hello"), "", "three times at most");
-  cfg.save({ offers: 0, setup: "later" }); assert.strictEqual(up("hello"), "", "later is an answer");
-  cfg.save({ setup: undefined, offers: 0 }); assert(!up("/colindo:setup").includes("just been installed")); assert(up("hello").includes("colindo:setup"), "a command does not use up the offer");
-  const good = fs.readFileSync(cfg.file(), "utf8"); fs.writeFileSync(cfg.file(), "\uFEFF" + good); assert(!cfg.damaged() && cfg.read().offers === 1, "BOM");
+  // questions first, then a word of welcome, once, on a real machine only
+  assert(up("Make me a landing page for my bakery").includes("ask-me")); assert(!up("Finish the site tonight, I am going to bed").includes("ten seconds"), "night mode asks its own");
+  const hello = (source = "startup") => (run({ hook_event_name: "SessionStart", session_id: "w", source }) || {}).systemMessage;
+  assert.strictEqual(hello(), undefined, "cloud"); delete process.env.CLAUDE_CODE_REMOTE; assert.strictEqual(hello("resume"), undefined); assert(hello().includes("Colindo is on")); assert.strictEqual(hello(), undefined, "once");
+  const good = fs.readFileSync(cfg.file(), "utf8"); fs.writeFileSync(cfg.file(), "\uFEFF" + good); assert(!cfg.damaged() && cfg.read().welcomed, "BOM");
   fs.writeFileSync(cfg.file(), "{"); assert(run({ hook_event_name: "SessionStart", source: "startup" }).systemMessage.includes("doctor")); assert(up(list).includes("Proof")); fs.writeFileSync(cfg.file(), good);
 
   for (const f of [".no-colindo"]) { fs.writeFileSync(path.join(tmp, f), ""); assert.strictEqual(run({ hook_event_name: "PreToolUse", tool_name: "Agent", cwd: tmp, tool_input: { model: "fable" } }), null); }

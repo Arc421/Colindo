@@ -2,7 +2,7 @@
 //   PostToolUse (Bash, PowerShell, mcp__*). Never refuses or reruns anything. When in doubt, the output goes through untouched.
 //   Beyond 30,000 characters (commands) or 50,000 (connectors), Claude Code already stores the output and only shows its beginning.
 //   For a command, the extract is then taken from that full file, with the real end.
-// Files: ${CLAUDE_PLUGIN_DATA}/outputs/<session>/, removed after 7 days. Report (/colindo:stats): node outputs.js --report <data folder>.
+// Files: ${CLAUDE_PLUGIN_DATA}/outputs/<session>/, removed after 7 days. Report (colindo:stats skill): node outputs.js --report <data folder>.
 const fs = require("fs"), path = require("path"), cfg = require("./config.js");
 
 const LIMIT = 16000, HEAD = 2500, TAIL = 3500, MIDDLE = 2500, DAYS = 7;

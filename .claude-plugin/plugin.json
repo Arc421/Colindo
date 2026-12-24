@@ -1,8 +1,8 @@
 {
   "name": "colindo",
   "displayName": "Colindo",
-  "version": "1.6.1",
-  "description": "COntrol, Review & Memory for Agents. Sub-agents that load only what they need, an independent critic on Opus, your exact words back after a compaction, large outputs kept out of context. Levels: off, low, medium, full, strict. /colindo:night works alone while you sleep and has every task checked, /colindo:ask-me clears up a vague request, /colindo:better-prompt writes a prompt for the latest model, /colindo:audit slims your setup.",
+  "version": "1.7.0",
+  "description": "COntrol, Review & Memory for Agents. Install it and forget it: Claude asks before guessing, cannot say done without trying, remembers your decisions after a compaction, and stops before a password leaves for GitHub. Small agents that load only what they need, an independent critic on Opus. /colindo:check asks whether it is really finished and gives a receipt, /colindo:night works alone while you sleep, /colindo:level turns it down or off.",
   "author": {
     "name": "Arthur Blanc",
     "url": "https://cv.arc421.fr"

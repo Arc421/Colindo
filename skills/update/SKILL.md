@@ -2,6 +2,7 @@
 name: update
 description: Adapts the Colindo method to the latest Claude model. Reads the official guides, compares them with the method, proposes changes and waits for the user's OK. When a new model comes out, or when the user asks to bring Colindo up to date.
 argument-hint: "[URL of a guide, optional]"
+user-invocable: false
 ---
 
 # /colindo:update

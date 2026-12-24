@@ -2,6 +2,7 @@
 name: audit
 description: Audit of the user's Claude setup (CLAUDE.md and other overloaded .md files, unneeded skills and plugins, connectors, hooks, agents, brain), numbered report to approve, then applied with backups. When the user asks for an audit, a cleanup, to declutter their config, or what has become useless.
 argument-hint: "[light|all|claude-code|account|brain]"
+user-invocable: false
 ---
 
 # /colindo:audit
@@ -32,7 +33,7 @@ Conduct rules:
 
 ## 0. Frame
 
-1. Linked brain: the `brain` field of `<Claude config folder>/colindo/config.json` (`kind`, `name`, `how`). Read and write it the way `how` says. Search it for a note "Colindo audit, local details" and follow it: locked decisions 🔒, paths, extra subsystems, folders to include. It adds to the steps below. Also read the brain's preference and decision notes and the "Colindo audit, log" note (may not exist). Draw up the list of 🔒 decisions (what the user decided and you never propose to delete). No linked brain: say so in one line, mention `/colindo:link-brain` and `/colindo:create-brain`, and carry on.
+1. Linked brain: the `brain` field of `<Claude config folder>/colindo/config.json` (`kind`, `name`, `how`). Read and write it the way `how` says. Search it for a note "Colindo audit, local details" and follow it: locked decisions 🔒, paths, extra subsystems, folders to include. It adds to the steps below. Also read the brain's preference and decision notes and the "Colindo audit, log" note (may not exist). Draw up the list of 🔒 decisions (what the user decided and you never propose to delete). No linked brain: say so in one line, mention that Colindo can link or create one (colindo:brain skill), and carry on.
 2. Find where you are running:
    - **Local Claude Code**: a shell, a Claude config folder (`~/.claude`), the machine name.
    - **Claude app** (cloud session): the `ListPlugins`, `ListSkills`, `ListConnectors` tools exist; the Claude Code config of the user's computers cannot be read from here. Tell the user in one line and audit what is reachable.

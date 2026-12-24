@@ -29,12 +29,14 @@ const HOOKS = [
   ["guard.js", { hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "bash -c 'git push'" } }, "permissionDecision"], // only read, never run
   ["memory.js", { hook_event_name: "PreCompact" }, "summary"],
   ["outputs.js", { hook_event_name: "PostToolUse", session_id: "doctor", tool_name: "Bash", tool_use_id: "doctor", tool_response: { stdout: BIG, stderr: "" } }, "updatedToolOutput"],
+  ["day.js", { hook_event_name: "Stop", session_id: "doctor", last_assistant_message: "Done." }, "nothing has been run", "e app.py"],
 ];
-function hook(folder, [name, event, expected]) {
+function hook(folder, [name, event, expected, log]) {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), "doctor-"));
   try {
     const env = { ...process.env, CLAUDE_CONFIG_DIR: t, CLAUDE_PLUGIN_DATA: path.join(t, "data") };
     delete env.COLINDO; delete env.CLAUDE_CODE_REMOTE;
+    if (log) { fs.mkdirSync(path.join(t, "colindo", "sessions"), { recursive: true }); fs.writeFileSync(path.join(t, "colindo", "sessions", "doctor.log"), log + "\n"); }
     const r = spawnSync(process.execPath, [path.join(folder, name)], { input: JSON.stringify({ ...event, cwd: t }), cwd: t, env, encoding: "utf8", timeout: 8000, windowsHide: true });
     if (r.status === 0 && r.stdout.includes(expected)) return "";
     const why = String(r.stderr || "").split("\n").find((l) => /Error/.test(l));
@@ -64,7 +66,7 @@ function doctor({ data, report, cwd = process.cwd(), hooks = __dirname } = {}) {
 
   const py = version(WIN ? "py -3 --version" : "python3 --version"), [major, minor] = py.split(".").map(Number);
   if (major === 3 && minor >= 8) say("ok", `Python ${py} (audit and images)`);
-  else say(py ? "problem" : "missing", `${py ? `Python ${py} is too old` : `Python not found (\`${WIN ? "py -3" : "python3"}\`)`}: only /colindo:audit and the images need it`, "install Python 3.8 or later from https://python.org, then restart Claude Code");
+  else say(py ? "problem" : "missing", `${py ? `Python ${py} is too old` : `Python not found (\`${WIN ? "py -3" : "python3"}\`)`}: only the audit and the images need it`, "install Python 3.8 or later from https://python.org, then restart Claude Code");
 
   const git = version("git --version");
   if (git) say("ok", `git ${git} (guard before a push)`);
@@ -89,8 +91,8 @@ function doctor({ data, report, cwd = process.cwd(), hooks = __dirname } = {}) {
     const c = JSON.parse(text.replace(/^\uFEFF/, ""));
     if (!c || typeof c !== "object" || Array.isArray(c)) throw new Error();
     say("ok", "settings file readable and valid", "", cfg.file());
-    if (c.level !== undefined && !cfg.LEVELS.includes(c.level)) say("problem", "the level written in the settings does not exist, so the default applies", "/colindo:level medium (or another level)");
-  } catch (_) { broken = true; say("problem", "settings file is not valid JSON: it is ignored and never overwritten", "correct it, or delete it and run /colindo:setup", cfg.file()); }
+    if (c.level !== undefined && !cfg.LEVELS.includes(c.level)) say("problem", "the level written in the settings does not exist, so the default applies", "/colindo:level full (or another level)");
+  } catch (_) { broken = true; say("problem", "settings file is not valid JSON: it is ignored and never overwritten", "correct it, or delete it: everything goes back to the defaults", cfg.file()); }
   for (const f of [path.join(path.dirname(cfg.dir()), "settings.json"), path.join(cwd, ".claude", "settings.json"), path.join(cwd, ".claude", "settings.local.json")]) {
     let s = {};
     try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch (_) { continue; }
@@ -104,14 +106,14 @@ function doctor({ data, report, cwd = process.cwd(), hooks = __dirname } = {}) {
   if (/^off$/i.test(process.env.COLINDO || "")) say("ok", "level off, because the COLINDO=off environment variable is set");
   else if (off) say("ok", "level off here, because of a .no-colindo file (delete it to switch Colindo back on)", "", off);
   else if (!broken && cfg.LEVELS.includes(cfg.read().level)) say("ok", `level ${level}, set in the settings (change it with /colindo:level)`);
-  else say("ok", `level ${level}, the default since none is chosen (choose with /colindo:setup)`);
+  else say("ok", `level ${level}, the default since none is chosen (change it with /colindo:level)`);
 
   const brain = cfg.read().brain;
-  if (!brain) say("ok", "no brain linked (optional: /colindo:create-brain or /colindo:link-brain)");
+  if (!brain) say("ok", "no brain linked (optional: say where your notes are, or ask for a new notes folder)");
   else if (brain.kind !== "folder") say("ok", `brain linked (${brain.kind === "mcp" ? "MCP connector" : "plugin"}), not checked from here`, "", brain.name);
   else {
     const [folder] = cfg.brainFolders(brain);
-    if (!folder || !fs.existsSync(folder)) say("problem", "brain folder not found", "/colindo:link-brain again with its current place", folder);
+    if (!folder || !fs.existsSync(folder)) say("problem", "brain folder not found", "say where your notes are now", folder);
     else if (!fs.statSync(folder).isDirectory() || !writable(folder)) say("problem", "brain folder not writable", "give your user the right to write in it", folder);
     else say("ok", "brain folder exists and is writable", "", folder);
   }
@@ -136,7 +138,7 @@ function test() { // node doctor.js --test
   const first = run();
   assert(first.split("\n").every((l) => /^(ok|missing|problem) /.test(l)), first);
   for (const [name] of HOOKS) assert(first.includes(`hook ${name} starts and answers`), first);
-  assert(first.includes("defaults apply") && first.includes("level medium, the default"), first);
+  assert(first.includes("defaults apply") && first.includes("level full, the default"), first);
   assert(!fs.existsSync(cfg.dir()), "nothing created");
   fs.mkdirSync(path.join(t, ".claude")); const st = path.join(t, ".claude", "settings.json");
   fs.writeFileSync(st, '{"disableAllHooks":true,"enabledPlugins":{"colindo@colindo":false}}'); assert(run().includes("run no hook at all") && run().includes("switched off")); fs.rmSync(st);

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0 (beta), 2026-12
+
+Install it, and that is all.
+
+- Level `full` from the start: no more setup card, one line of welcome instead. If you had chosen a level, it stays.
+- Questions come first: when something has to be made, the first file written without any question is refused, once per session. Colindo asks more than before, on purpose.
+- The lock on "done": code or a page changed and nothing run since, Claude is sent back to try it, once per message.
+- `/colindo:check`: is it really finished? A fresh agent tries to break the work, even work made before Colindo.
+- The receipt: one page with what was tried, what was not, and the commands Colindo saw run.
+- Five commands in the menu instead of seventeen: `check`, `night`, `ask-me`, `level`, `doctor`. The others still work, by themselves or when you ask in your own words, but typing their command no longer does. `link-brain` and `create-brain` are now one, and `setup` is gone.
+
 ## 1.6.1 (beta), 2026-12
 
 Learned from a real 13-hour night, run with the same method.

@@ -1,6 +1,7 @@
 ---
 name: uninstall
 description: Removes what Colindo stored on this machine, then the plugin. When the user wants to uninstall Colindo or erase its data.
+user-invocable: false
 ---
 
 # /colindo:uninstall

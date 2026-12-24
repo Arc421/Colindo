@@ -2,6 +2,7 @@
 name: better-prompt
 description: Turns a rough idea (dictated, a draft, a vague sentence) into a clear prompt, written for the latest Opus, Sonnet, Fable or Haiku from Anthropic's official guides. When the user asks to improve, structure or write a prompt.
 argument-hint: "[opus|sonnet|fable|haiku] your idea, as it comes"
+user-invocable: false
 ---
 
 # /colindo:better-prompt

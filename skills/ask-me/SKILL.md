@@ -1,6 +1,6 @@
 ---
 name: ask-me
-description: Questions the user with native cards before acting, until no choice is left open, then sums up, picks the method and starts. Run it on your own only if the Colindo method is in the context (level full or strict) and a work request lacks precision or a choice that changes the result is not stated. Also when the user asks to be questioned. Not for a simple question or a request that is already clear.
+description: Questions the user with native cards before acting, until no choice is left open, then sums up, picks the method and starts. Run it on your own, before any change, if the Colindo method is in the context (level full or strict) and something has to be made or changed while a choice that would change the result is not stated. In doubt, run it. Also when the user asks to be questioned. Not for a question, a follow-up on work under way, or a request that already says everything.
 argument-hint: "[your idea or project]"
 ---
 
@@ -20,9 +20,11 @@ If a brain is linked, read its "ask-me lessons" note if there is one: it says wh
 
 List for yourself what would change the result: who it is for, what is in and out, the form, the constraints, what proves it worked, what is risky. Cross out what is already said, what can be deduced, and what can be changed in a word afterwards: you decide those, and say so. Which "title" to change can be checked in the file; "tidy it up" without a convention has to be asked.
 
-Same rule whether you started on your own or by the command: go all the way. The number of real choices sets the length, so a small request often fits on one card.
+Same rule whether you started on your own or by the command: go all the way. The number of real choices sets the length, so a small request often fits on one card, of one to three questions.
 
-Nothing to ask? Go to step 4.
+"Make me a page for my bakery" looks clear and leaves almost everything open: who comes there, to do what, with which photos, in which style, and what already exists. A short request is rarely a clear one.
+
+Nothing to ask, really? Say in one line what you take for granted, and go to step 4. Not "I could guess": guessing is what this skill is there to prevent.
 
 ## 3. Ask
 

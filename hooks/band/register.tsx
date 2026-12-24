@@ -6,7 +6,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Band } from './types'
 
 const LEVELS = ['off', 'low', 'medium', 'full', 'strict']
-const band = atom({ plugin: 'colindo', key: 'band' } as const, { level: 'medium', agents: 0, saved: 0 })
+const band = atom({ plugin: 'colindo', key: 'band' } as const, { level: 'full', agents: 0, saved: 0 })
 
 async function colindoDir($: EngineInterface): Promise<string> {
   const windows = (await $.session.info()).platform === 'windows'
@@ -26,13 +26,12 @@ async function switchedOff($: EngineInterface): Promise<boolean> {
 
 async function readLevel($: EngineInterface, dir: string): Promise<string> {
   if (await switchedOff($)) return 'off'
-  const none = (await $.env.get('CLAUDE_CODE_REMOTE')) === 'true' ? 'full' : 'medium' // nothing chosen yet
   const text = await readOr($, `${dir}/config.json`, '{}')
   try {
-    const { level } = JSON.parse(text)
-    return LEVELS.includes(level) ? level : none
+    const { level, setup } = JSON.parse(text)
+    return LEVELS.includes(level) ? level : setup === 'later' ? 'medium' : 'full'
   } catch {
-    return none // damaged settings: what the hooks apply too
+    return 'full' // damaged settings: what the hooks apply too
   }
 }
 

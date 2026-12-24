@@ -1,5 +1,5 @@
 {
-  "description": "Colindo 1.6.1: method by level, agent checks, memory after compaction, large outputs kept out of context, new model alert, guard before a git push, level band, night mode",
+  "description": "Colindo 1.7.0: method by level, questions first, the lock on \"done\", agent checks, memory after compaction, large outputs kept out of context, new model alert, guard before a git push, level band, night mode",
   "modules": [
     "./band/register.tsx"
   ],
@@ -53,6 +53,19 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
+            ],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "^(Write|Edit|NotebookEdit|AskUserQuestion|Skill)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/day.js"
             ],
             "timeout": 10
           }
@@ -148,6 +161,14 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/outputs.js"
             ],
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/day.js"
+            ],
+            "timeout": 10
           }
         ]
       },
@@ -218,6 +239,14 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
             ],
             "timeout": 60
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/day.js"
+            ],
+            "timeout": 10
           }
         ]
       }

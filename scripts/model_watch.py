@@ -48,7 +48,7 @@ def main():
         print(json.dumps(dict(latest_ids=ids, models=models, new=new), ensure_ascii=False))
     else:
         for m in new:
-            print("New Claude model: %s. Run /colindo:update to adapt the method, then /colindo:audit for your config." % m)
+            print("New Claude model: %s. Ask Claude to adapt Colindo to it, then to audit your setup." % m)
 
 
 if __name__ == "__main__":

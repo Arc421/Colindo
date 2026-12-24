@@ -75,6 +75,8 @@ Then the extras, if there is time. Then the big check: `colindo:checker` on the 
 
 Not everything is done: the first sentence says so, with the number, and the dropped tasks come next. A half success told as a success is the one thing they will not forgive.
 
+Then the receipt: `node "${CLAUDE_PLUGIN_ROOT}/scripts/receipt.js"` says how, its path goes at the end of the report.
+
 One line to their phone too, if a notification tool is there (PushNotification). Delete the wake-up. Then stop: the computer does what was asked ten minutes later, unless they write.
 
 They look in and ask for more: write it as tasks with their proof, `N add <file>`, and go on.
