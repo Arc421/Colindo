@@ -11,7 +11,7 @@ A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.7.0` 
 You install it, and that is all. You ask Claude for something as usual, and it:
 
 - **asks before guessing**, with a few cards, when your request leaves a real choice open;
-- **cannot say "done" without trying**: code changed and nothing run since, it is sent back to try it. An independent critic, who never saw its reasoning, judges what is big;
+- **is sent back when it says "done" without trying**: code changed, nothing run since, it has to try it, or tell you plainly why it cannot. An independent critic, who never saw its reasoning, judges what is big;
 - **gives you a [receipt](#is-it-really-finished)**: what was tried, what was not, what really ran;
 - **remembers** your decisions when a long conversation gets summarised;
 - **stops before a leak**: a password or a huge file about to go to GitHub, and you are asked first;
@@ -43,7 +43,7 @@ Something wrong? `/colindo:doctor` says what, and how to fix it. Changed your mi
 
 On the work just done, or on any project, even one made long before Colindo. A fresh agent, who knows the goal and not how the work was made, uses it and tries to break it. Work of the day: what is wrong gets fixed, then checked again. Older work: you get the list, and nothing is touched without your yes.
 
-It ends with a receipt, a page you can keep, print or send to a client. It says what was tried and how, what was not and why, and it carries a list Claude cannot write: the commands that really ran, noted by Colindo as they went by. Big work gets its receipt without asking.
+It ends with a receipt, a page you can keep, print or send to a client. It says what was tried and how, what was not and why, and it carries a list Claude cannot write: the programs that really ran, noted by Colindo as they went by. Nobody chooses its title either: nothing seen running, and it says "Done, says Claude". Big work gets its receipt without asking.
 
 ## Night mode
 

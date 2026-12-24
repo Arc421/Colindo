@@ -184,6 +184,19 @@
             "timeout": 60
           }
         ]
+      },
+      {
+        "matcher": "^(Write|Edit|NotebookEdit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/day.js"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStart": [

@@ -11,7 +11,7 @@ What Claude reads, including what Colindo hands to it, is part of your conversat
 - **Shell commands**: to spot a `git push`. Before one, it reads your git settings and what would be sent (commits, tags, Git LFS files).
 - **Every shell command and connector call during a night** (`/colindo:night`): to refuse what you did not allow. The ones refused are noted for the report.
 - **Your plan usage** (percentages and reset times), where Claude Code gives it, and the power source of the computer, for night mode.
-- **The files Claude changes and the commands that worked** (levels `full` and `strict`): to know whether anything was tried since the last change. The file name and a short form of the command are noted, see below.
+- **The files Claude changes and the commands it runs** (levels `full` and `strict`): to know whether anything was tried since the last change. The file name and a short form of the command are noted, see below.
 - **Large command and connector outputs** (level `medium` and up).
 - **The conversation file** Claude Code keeps on disk, after a compaction (level `medium` and up): your requests, your answers, refusals, tasks, changed files and errors are extracted and given back to Claude. No copy is made.
 - **Your Claude setup**, only when you ask for an audit: instruction files, settings, `~/.claude.json`, skills, plugins, agents, MCP configuration, and your brain. The inventory script masks the secrets it recognises; it may miss some.
@@ -23,7 +23,7 @@ What Claude reads, including what Colindo hands to it, is part of your conversat
 | What | Where | Kept |
 |---|---|---|
 | Settings: level, language, setup, browser tests, how to reach your brain | `~/.claude/colindo/config.json` | until you delete it |
-| One log per session: agents started, tokens kept out, level, advice given; names of the code files and pages changed; programs run, with their time and at most two plain arguments (never options, addresses, or what looks like a key) | `~/.claude/colindo/sessions/` | removed after 30 days, when a new session starts |
+| One log per session: agents started, tokens kept out, level, advice given; names of the code files and pages changed; programs run, with their time, common words such as `test`, and files of the project (nothing else from the command) | `~/.claude/colindo/sessions/` | removed after 30 days, when a new session starts |
 | Nights: goal, tasks, verdicts, refused commands, figures | `~/.claude/colindo/nights/` | removed after 30 days, when a new session starts |
 | Last known plan usage | `~/.claude/colindo/limits.json` | replaced as you work |
 | Receipts: what Claude says it tried, your screenshots if it adds some, and the programs run in that session | `~/.claude/colindo/receipts/`, or where you ask | until you delete them |

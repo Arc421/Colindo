@@ -11,11 +11,13 @@ const HELP = `Write the facts in a JSON file, in the user's language, then: node
   "notTested": [{ "what": "…", "why": "…" }],
   "try": ["how to try it, step by step"], "images": ["screenshot.png"] }
 "notTested" is required, [] when there is really nothing. "ok": false for what still fails. Only what was really done: no "should work", nothing about how hard it was.
-Other languages than en and fr: add "labels" with ${"done, untested, failing, tested, notTested, fixed, try, seen, none, by"}, translated.`;
+"lang": en, fr, es or de for the headings, English for the others. The title is worked out from the facts and from what Colindo saw run: it cannot be chosen.`;
 
 const LABELS = {
-  en: { done: "Done, and tried.", untested: "Done. Not everything was tried.", failing: "Not finished.", tested: "Tried", notTested: "Not tried", fixed: "Found and fixed on the way", try: "Try it yourself", seen: "What Colindo saw run", none: "Colindo saw nothing run in this session.", by: "Checked with Colindo" },
-  fr: { done: "Fini, et essayé.", untested: "Fini. Tout n’a pas été essayé.", failing: "Pas fini.", tested: "Essayé", notTested: "Pas essayé", fixed: "Trouvé et corrigé en route", try: "À toi d’essayer", seen: "Ce que Colindo a vu tourner", none: "Colindo n’a rien vu tourner dans cette session.", by: "Vérifié avec Colindo" },
+  en: { done: "Done, and tried.", claimed: "Done, says Claude.", untested: "Done. Not everything was tried.", failing: "Not finished.", tested: "Tried", notTested: "Not tried", changed: "Changed since the last run Colindo saw", fixed: "Found and fixed on the way", try: "Try it yourself", seen: "What Colindo saw run", none: "Colindo saw nothing run: everything above is Claude’s word.", more: "and earlier:", by: "Checked with Colindo" },
+  fr: { done: "Fini, et essayé.", claimed: "Fini, d’après Claude.", untested: "Fini. Tout n’a pas été essayé.", failing: "Pas fini.", tested: "Essayé", notTested: "Pas essayé", changed: "Modifié depuis le dernier essai vu par Colindo", fixed: "Trouvé et corrigé en route", try: "À toi d’essayer", seen: "Ce que Colindo a vu tourner", none: "Colindo n’a rien vu tourner : tout ce qui précède est la parole de Claude.", more: "et avant :", by: "Vérifié avec Colindo" },
+  es: { done: "Terminado y probado.", claimed: "Terminado, según Claude.", untested: "Terminado. No todo se ha probado.", failing: "Sin terminar.", tested: "Probado", notTested: "Sin probar", changed: "Modificado desde la última prueba vista por Colindo", fixed: "Encontrado y corregido por el camino", try: "Pruébalo", seen: "Lo que Colindo vio ejecutarse", none: "Colindo no vio ejecutarse nada: todo lo anterior es la palabra de Claude.", more: "y antes:", by: "Verificado con Colindo" },
+  de: { done: "Fertig und ausprobiert.", claimed: "Fertig, sagt Claude.", untested: "Fertig. Nicht alles wurde ausprobiert.", failing: "Nicht fertig.", tested: "Ausprobiert", notTested: "Nicht ausprobiert", changed: "Geändert seit dem letzten Lauf, den Colindo gesehen hat", fixed: "Unterwegs gefunden und behoben", try: "Selbst ausprobieren", seen: "Was Colindo laufen sah", none: "Colindo hat nichts laufen sehen: Alles oben ist Claudes Wort.", more: "und davor:", by: "Geprüft mit Colindo" },
 };
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const text = (v) => typeof v === "string" && v.trim();
@@ -33,10 +35,10 @@ function check(f) {
   return f;
 }
 
-// seen: [{ at, what }] from the session log; undefined when nothing is recorded at this level.
-function page(f, seen, now = new Date()) {
-  const L = { ...(LABELS[String(f.lang || "en").slice(0, 2).toLowerCase()] || LABELS.en), ...(f.labels && typeof f.labels === "object" && f.labels) }, tested = f.tested || [];
-  const failing = tested.some((t) => !t.ok), state = failing ? "failing" : f.notTested.length || !tested.length || (seen && !seen.length) ? "untested" : "done";
+// log: { ran: [{ at, what }], edits } from the session; nothing recorded: the page says so.
+function page(f, log = {}, now = new Date()) {
+  const L = LABELS[String(f.lang || "en").slice(0, 2).toLowerCase()] || LABELS.en, seen = log.ran || [], changed = [...(log.edits || [])].map((x) => path.basename(x)), tested = f.tested || [];
+  const failing = tested.some((t) => !t.ok), state = failing ? "failing" : f.notTested.length || !tested.length || changed.length ? "untested" : seen.length ? "done" : "claimed";
   const part = (title, body) => (body ? `<section><h2>${esc(title)}</h2>${body}</section>` : "");
   const rows = (l, a, b, cls = () => "") => l.length && `<dl>${l.map((x) => `<div${cls(x)}><dt>${esc(x[a])}</dt><dd>${esc(x[b])}</dd></div>`).join("")}</dl>`;
   const lines = (l, tag) => l && l.length && `<${tag}>${l.map((x) => `<li>${esc(x)}</li>`).join("")}</${tag}>`;
@@ -47,9 +49,10 @@ function page(f, seen, now = new Date()) {
     if (b.length > HEAVIEST) throw new Error(`${p}: ${cfg.size(b.length)}, 3 MB at most`);
     return `<img alt="" src="data:image/${type};base64,${b.toString("base64")}">`;
   }).join("");
-  const same = []; // the same command twenty times is one line
-  for (const s of seen || []) { const x = same.find((y) => y.what === s.what); if (x) { x.n++; x.at = s.at; } else same.push({ ...s, n: 1 }); }
-  const saw = seen && (same.length ? `<ol class="seen">${same.slice(-14).map((s) => `<li><time>${new Date(s.at).toLocaleTimeString("sv").slice(0, 5)}</time> ${esc(s.what)}${s.n > 1 ? ` <i>× ${s.n}</i>` : ""}</li>`).join("")}</ol>` : `<p>${esc(L.none)}</p>`);
+  const runs = new Map(); // the same command twenty times is one line, at its last time
+  for (const s of seen) { const n = (runs.get(s.what)?.n || 0) + 1; runs.delete(s.what); runs.set(s.what, { ...s, n }); }
+  const same = [...runs.values()], before = same.slice(0, -14);
+  const saw = same.length ? `<ol class="seen">${same.slice(-14).map((s) => `<li><time>${new Date(s.at).toLocaleTimeString("sv").slice(0, 5)}</time> ${esc(s.what)}${s.n > 1 ? ` <i>× ${s.n}</i>` : ""}</li>`).join("")}</ol>${before.length ? `<p class="seen">${esc(L.more)} ${before.map((s) => esc(s.what)).join(", ")}</p>` : ""}` : `<p>${esc(L.none)}</p>`;
   let ring = "";
   try { ring = `<img class="ring" alt="" src="data:image/webp;base64,${fs.readFileSync(path.join(__dirname, "..", "assets", "ring.webp")).toString("base64")}">`; } catch (_) { /* a receipt without its ring is still a receipt */ }
   return `<!doctype html>
@@ -76,6 +79,7 @@ footer{display:flex;align-items:center;gap:.8rem;margin-top:4rem;padding-top:1.2
 <h1>${esc(L[state])}</h1>
 <p class="title">${esc(f.title)}</p><p class="result">${esc(f.result)}</p>
 ${f.notTested.length ? `<section class="left"><h2>${esc(L.notTested)}</h2>${rows(f.notTested, "what", "why")}</section>` : ""}
+${part(L.changed, lines(changed, "ul"))}
 ${part(L.tested, rows([...tested].sort((a, b) => a.ok - b.ok), "what", "how", (t) => (t.ok ? "" : ' class="no"')))}
 ${images ? `<section>${images}</section>` : ""}
 ${part(L.fixed, lines(f.fixed, "ul"))}
@@ -90,7 +94,7 @@ function receipt(args, id = process.env.CLAUDE_CODE_SESSION_ID) {
   const at = args.indexOf("--out"), out = at >= 0 ? args.splice(at, 2)[1] : "", from = args.join(" ");
   if (!from) return HELP;
   const f = check(JSON.parse(fs.readFileSync(from, "utf8").replace(/^\uFEFF/, "")));
-  const seen = id && cfg.atLeast({ cwd: process.cwd() }, "full") ? day.state(id).ran : undefined, html = page(f, seen);
+  const seen = id && cfg.atLeast({ cwd: process.cwd() }, "full") ? day.state(id) : undefined, html = page(f, seen);
   const slug = f.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40) || "work";
   let file = out && path.resolve(out);
   if (!file) for (let n = 1; !file || fs.existsSync(file); n++) file = path.join(cfg.dir(), "receipts", `${new Date().toLocaleDateString("sv")}-${slug}${n > 1 ? `-${n}` : ""}.html`);
@@ -104,13 +108,14 @@ module.exports = { page, check };
 function test() { // node receipt.js --test
   const assert = require("assert"), t = fs.mkdtempSync(path.join(require("os").tmpdir(), "rec-"));
   delete process.env.COLINDO; process.env.CLAUDE_CONFIG_DIR = t;
-  const ok = { title: "A <b>shop</b>", result: "It takes orders.", tested: [{ what: "Pay", how: "a test card, 12 €", ok: true }], notTested: [] }, run = [{ at: Date.now(), what: "npm test" }];
+  const ok = { title: "A <b>shop</b>", result: "It takes orders.", tested: [{ what: "Pay", how: "a test card, 12 €", ok: true }], notTested: [] }, run = { ran: [{ at: Date.now(), what: "npm test" }], edits: new Set() };
   for (const bad of [null, [], {}, { ...ok, notTested: undefined }, { ...ok, tested: [], notTested: [] }, { ...ok, tested: [{ what: "x", ok: true }] }, { ...ok, notTested: ["x"] }, { ...ok, fixed: "x" }]) assert.throws(() => check(bad), JSON.stringify(bad));
   const h1 = (f, seen) => /<h1>(.*?)<\/h1>/.exec(page(check(f), seen))[1];
-  assert.strictEqual(h1(ok, run), "Done, and tried."); assert.strictEqual(h1(ok, undefined), "Done, and tried.");
-  assert.strictEqual(h1(ok, []), "Done. Not everything was tried.", "nothing was seen running"); assert.strictEqual(h1({ ...ok, notTested: [{ what: "Mail", why: "no account" }] }, run), "Done. Not everything was tried.");
-  assert.strictEqual(h1({ ...ok, tested: [...ok.tested, { what: "x", how: "crash", ok: false }] }, run), "Not finished."); assert.strictEqual(h1({ ...ok, lang: "fr" }, run), "Fini, et essayé."); assert.strictEqual(h1({ ...ok, lang: "de", labels: { done: "Fertig." } }, run), "Fertig.");
-  const h = page(ok, [...run, ...run, { at: 0, what: "node <a>" }]); assert(!h.includes("<b>") && !h.includes("<a>") && h.includes("× 2") && !/<script/i.test(h));
+  assert.strictEqual(h1(ok, run), "Done, and tried."); assert.strictEqual(h1(ok, undefined), "Done, says Claude."); assert.strictEqual(h1(ok, { ran: [] }), "Done, says Claude.");
+  assert.strictEqual(h1(ok, { ...run, edits: new Set(["/x/a.js"]) }), "Done. Not everything was tried.", "changed after the last run"); assert.strictEqual(h1({ ...ok, notTested: [{ what: "Mail", why: "no account" }] }, run), "Done. Not everything was tried.");
+  assert.strictEqual(h1({ ...ok, tested: [...ok.tested, { what: "x", how: "crash", ok: false }] }, run), "Not finished."); assert.strictEqual(h1({ ...ok, lang: "fr" }, run), "Fini, et essayé."); assert.strictEqual(h1({ ...ok, tested: [{ ...ok.tested[0], ok: false }], labels: { failing: "Done" } }, run), "Not finished.", "the title cannot be chosen");
+  for (const l of Object.values(LABELS)) assert.deepStrictEqual(Object.keys(l), Object.keys(LABELS.en));
+  const h = page(ok, { ran: [...run.ran, ...Array.from({ length: 16 }, (_, i) => ({ at: 1, what: "node " + i })), ...run.ran, { at: 0, what: "node <a>" }] }); assert(h.includes("and earlier: node 0") && h.indexOf("npm test") > h.indexOf("node 15")); assert(!h.includes("<b>") && !h.includes("<a>") && h.includes("× 2") && !/<script/i.test(h));
   const facts = path.join(t, "my facts.json"); fs.writeFileSync(facts, JSON.stringify(ok));
   assert(receipt([], "s").includes("notTested")); const a = receipt([facts], "s"), b = receipt([facts], "s"); assert(a.includes("a-b-shop-b.html") && b.includes("a-b-shop-b-2.html"), a + b);
   receipt([facts, "--out", path.join(t, "r.html")], "s"); assert(fs.readFileSync(path.join(t, "r.html"), "utf8").includes("saw nothing run"));

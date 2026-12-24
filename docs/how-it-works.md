@@ -47,15 +47,16 @@ At levels `full` and `strict`. Four things, all in `hooks/day.js` except the las
 | What | How |
 |---|---|
 | Questions first | a message that asks for something to be made gets a note: list the choices left open, ask if there is one. The first file written without any question is refused, once per session: Claude asks, or writes again if nothing is open |
-| The lock on "done" | code or a page changed and nothing run since: the answer is sent back once, to try it. Reading, moving or formatting files does not count as trying, nor does a command that failed |
-| The record | each command that worked, with its time: the program and at most two plain arguments. Never the whole command, which can hold a password |
-| The receipt | `scripts/receipt.js` makes one page from what Claude tried and did not, and adds the record itself. The title is computed: one failure gives "Not finished", one thing left untried gives "Not everything was tried" |
+| The lock on "done" | code or a page changed and nothing run since: the answer is sent back, to try it. Once per change, so that "it cannot be tried here, because…" is an answer. Reading, moving or formatting files does not count as trying, nor does a command that failed |
+| The record | each command that ran, with its time: the name of the program, common words such as `test` or `build`, and files of the project. Nothing else from the command, since any word can be a password |
+| The receipt | `scripts/receipt.js` makes one page from what Claude tried and did not, and adds the record itself. The title is worked out, nobody chooses it: a failure gives "Not finished"; something left untried, or changed after the last run, "Not everything was tried"; and when Colindo saw nothing run, "Done, says Claude" |
 
 <details>
 <summary>What it does not do</summary>
 
 - Something ran is not the same as it is right. The lock stops the bare "done"; `/colindo:check`, the critic and your own eyes do the rest.
-- It sends Claude back once per message, not until it works. A lock without a way out would trap you when something cannot be tried here.
+- It sends Claude back once, not until it works. A lock without a way out would trap you when something cannot be tried here.
+- A failure the command itself hides (`npm test | tail`, `|| true`) looks like a success to it. What runs in the background satisfies the lock, but not the receipt.
 - A word or a colour changed in a page, a note or a text file, does not trigger it. Nor does "do not test".
 - What asks for something to be made is guessed from words, in English, French and a few others. A clear request with a file name in it goes straight through.
 - What the receipt says was tried is Claude's word. Only the last list is Colindo's.
