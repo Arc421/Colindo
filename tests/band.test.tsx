@@ -12,6 +12,9 @@ const band = (bodyColumns = 100) => ({
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 12, bodyColumns, scroll: { offset: 0, bodyRows: 12 }, view: {} },
 }) as const
 
+// On Windows the kit turns /home/u into C:\\home\\u before the hooks see it.
+const unix = (p: string) => p.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+
 // The machine beneath the plugin: files in memory, and `node hooks/config.js level X` as the real script behaves.
 function machine(on: On, files: Record<string, string>, env: Record<string, string> = { HOME: '/home/u' }, platform = 'linux') {
   const m = { files, runs: [] as string[][], broken: false, session: 's.1', exitCode: 0, toasts: [] as string[], asked: [] as string[] }
@@ -22,8 +25,8 @@ function machine(on: On, files: Record<string, string>, env: Record<string, stri
   on('session.start', ($, e) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.toast', ($, e) => { m.toasts.push(JSON.stringify(e)); return { value: undefined } as never })
-  on('fs.exists', ($, e) => { if (m.broken) throw new Error('EACCES'); m.asked.push(e.path); return { value: e.path in files } })
-  on('fs.read', ($, e) => ({ value: files[e.path] }) as never)
+  on('fs.exists', ($, e) => { if (m.broken) throw new Error('EACCES'); m.asked.push(e.path); return { value: unix(e.path) in files } })
+  on('fs.read', ($, e) => ({ value: files[unix(e.path)] }) as never)
   on('process.run', ($, e) => {
     m.runs.push([...e.argv])
     if (m.exitCode === 0) files[CONFIG] = JSON.stringify({ ...JSON.parse(files[CONFIG] ?? '{}'), level: e.argv[3] })
@@ -112,7 +115,7 @@ test('plan usage is written for night mode, only when there is a reading', async
   const m = machine(on, {})
   let rateLimits: { kind: string; percentUsed: number }[] = []
   on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits } }) as never)
-  on('fs.write', ($, e) => { m.files[e.path] = String(e.text); return { value: {} } as never })
+  on('fs.write', ($, e) => { m.files[unix(e.path)] = String(e.text); return { value: {} } as never })
   await start($)
   expect(`${DIR}/limits.json` in m.files).toBe(false)
   rateLimits = [{ kind: 'seven_day', percentUsed: 41 }]

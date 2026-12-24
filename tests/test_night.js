@@ -10,6 +10,7 @@ play({prompt:"Refais tout le compteur cette nuit, je vais me coucher, je regarde
       {name:"Write",input:{file_path:work+"/count.js",content:"console.log(1+2)\n"}},bash(`${N} done 1`),bash("npm publish"),bash("touch /etc/colindo-e2e"),checker(1),bash(`${N} done 1`),"All good, bye.",
       checker("final"),bash(`${N} end`),{name:"Agent",input:{subagent_type:"colindo:critic",description:"critic",prompt:"Goal: a counter. Result: count.js"}},bash(`${N} end`),"REPORT"];}
 }).then(({said,out,config,clean})=>{
+  if(said("start --anyway").includes("on battery")){clean();console.log("skipped: this computer is on battery, and the night refuses to start, as it should");process.exit();}
   const d=config+"/colindo/nights/",s=JSON.parse(fs.readFileSync(d+fs.readdirSync(d).find(f=>f.endsWith(".json")),"utf8"));
   assert(said("-> prompt").includes("colindo:night skill FIRST"),"leaving is noticed");
   assert(/permission mode is "default"/.test(said("start")),"a mode that would stall is refused");
