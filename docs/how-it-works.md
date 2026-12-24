@@ -47,9 +47,9 @@ At levels `full` and `strict`. Four things, all in `hooks/day.js` except the las
 | What | How |
 |---|---|
 | Questions first | a message that asks for something to be made gets a note: list the choices left open, ask if there is one. The first file written without any question is refused, once per session: Claude asks, or writes again if nothing is open |
-| The lock on "done" | code or a page changed and nothing run since: the answer is sent back, to try it. Once per change, so that "it cannot be tried here, because…" is an answer. Reading, moving or formatting files does not count as trying, nor does a command that failed |
-| The record | each command that ran, with its time: the name of the program, common words such as `test` or `build`, and files of the project. Nothing else from the command, since any word can be a password: a program it does not know is noted as "a program" |
-| The receipt | `scripts/receipt.js` makes one page from what Claude tried and did not, and adds the record itself. The title is worked out, nobody chooses it: a failure gives "Not finished"; something left untried, or changed after the last run, "Not everything was tried"; and when Colindo saw nothing run, "Done, says Claude" |
+| The lock on "done" | code or a page changed and nothing run since: the answer is sent back, to try it. Once per change, so that "it cannot be tried here, because…" is an answer. Reading, moving or formatting files does not count as trying, nor does a command that failed. Checking the syntax is enough for the lock, not for the receipt |
+| The record | each command that ran, with its time, and whether it failed: the name of the program, common words such as `test` or `build`, and files of the project. Nothing else from the command, since any word can be a password: a program it does not know is noted as "a program" |
+| The receipt | `scripts/receipt.js` makes one page from what Claude tried and did not, and adds the record itself. The title is worked out, nobody chooses it: a failure gives "Not finished"; something left untried, or changed after the last run, "Not everything was tried"; and "Done, says Claude" when Colindo saw nothing run but a build, or when a last run failed |
 
 <details>
 <summary>What it does not do</summary>
@@ -59,7 +59,8 @@ At levels `full` and `strict`. Four things, all in `hooks/day.js` except the las
 - A failure the command itself hides (`npm test | tail`, `|| true`) looks like a success to it. Tests started in the background satisfy the lock, but not the receipt. A server started does not: a page has to be opened.
 - A word or a colour changed in a page, a note or a text file, does not trigger it. Nor does "do not test".
 - What asks for something to be made is guessed from words, in English, French and a few others. A clear request with a file name in it goes straight through.
-- What the receipt says was tried is Claude's word. Only the last list is Colindo's.
+- What the receipt says was tried is Claude's word. Only the last list is Colindo's, and it covers the whole conversation: keep one conversation per client.
+- A file replaced by `cp`, `mv`, `git apply` or `git checkout` does not trigger the lock.
 
 </details>
 
@@ -200,7 +201,7 @@ It started with a bill: on 15 December 2026, one user's sessions had started 152
 | | after compaction, the memory | medium |
 | `UserPromptSubmit` | delegation reminder, only if the request looks like several tasks; new rules when the level changes; one line of welcome, once | low |
 | | night mode, if the message leaves Claude alone; questions first, if something has to be made | full |
-| `PreToolUse` (file changes, questions), `PostToolUse`, `Stop` | questions first, the lock on "done", what really ran | full |
+| `PreToolUse` (file changes, questions), `PostToolUse`, `PostToolUseFailure`, `Stop` | questions first, the lock on "done", what really ran | full |
 | `PreToolUse` (Agent, Task) | agent checks | low |
 | `PreToolUse` (Bash, PowerShell) | the guard, only for a `git push` | low |
 | `PreToolUse` (Bash, PowerShell, `mcp__*`, questions, plans), `PermissionRequest`, `Stop`, `StopFailure` | night mode, only while a night runs | low |

@@ -2,7 +2,7 @@
 //   Questions first: a message that asks for something to be made gets a note, and the first file written without any question is refused, once per session.
 //   The lock: code or pages changed and nothing run since: Claude is sent back to try them, once per change and per message.
 //   The record: what really ran, for the receipt (scripts/receipt.js). The program, common words (test, build) and files of the project only: anything else in a command can be a password.
-// One line per event in the session log (config.js): p = the user wrote, x = and wants no test, q+ / q- = questions wanted / settled, e FILE = changed, k TIME WHAT = ran, w = started in the background, b = sent back.
+// One line per event in the session log (config.js): p = the user wrote, x = and wants no test, q+ / q- = questions wanted / settled, e FILE = changed, k TIME WHAT = ran, f TIME WHAT = failed, w = weak (only its syntax was read, or it runs in the background), b = sent back.
 // shortcut: it reads the words of messages and commands. "Something ran" is not "it is right": /colindo:check has a fresh agent for that.
 const fs = require("fs"), path = require("path"), os = require("os"), cfg = require("./config.js");
 const { statements } = require("./guard.js");
@@ -35,11 +35,13 @@ function tiny(t, file) {
 const WRAPS = /^(?:sudo|time|nohup|command|exec|env|npx|bunx|pnpx|winpty|xvfb-run|if|elif|then|else|while|until|do|!)$/;
 const RUNNERS = /^(?:uv|conda|mamba|poetry|pipenv|pdm|rye|hatch|pixi)$/; // "uv run pytest": pytest ran
 // Programs that show, move or tidy files: having run one proves nothing about the work.
-const INERT = new Set(("cd ls dir cat bat head tail less more grep egrep rg ag find fd git gh glab echo printf mkdir cp mv rm rmdir touch chmod chown ln pwd which where type wc sort uniq cut tr sed awk diff cmp tree stat file du df ps kill pkill lsof sleep wait jq yq nl xxd od strings column paste rev seq base64 openssl md5sum sha1sum sha256sum shasum cksum hostname id groups who env ps killall pgrep ss netstat ping dig nslookup host break continue exit return trap tmux screen " +
+const INERT = new Set(("cd ls dir cat bat head tail less more grep egrep rg ag find fd git gh glab echo printf mkdir cp mv rm rmdir touch chmod chown ln pwd which where type wc sort uniq cut tr sed awk diff cmp tree stat file du df ps kill pkill lsof sleep wait nano vim vi emacs notepad systemctl journalctl service jq yq nl xxd od strings column paste rev seq base64 openssl md5sum sha1sum sha256sum shasum cksum hostname id groups who env ps killall pgrep ss netstat ping dig nslookup host break continue exit return trap tmux screen " +
   "export set unset source . true false test [ [[ date whoami uname basename dirname realpath readlink xargs tee zip unzip tar gzip gunzip open start xdg-open code alias read fi for done case esac clear history man tput " +
   "get-content set-content add-content select-string get-childitem copy-item move-item remove-item new-item get-item test-path get-location set-location write-output write-host get-command out-file get-process start-sleep join-path " +
   "prettier eslint stylelint black isort ruff flake8 pylint gofmt rustfmt clang-format shellcheck playwright-cli-version brew apt apt-get winget choco scoop pip pip3 pipx conda mamba uv poetry pipenv pdm rye hatch pixi").split(" "));
 const SERVER = /\b(?:dev|serve|server|start|watch|http\.server|preview)\b/, DOCKER = /^(?:ps|images|logs|inspect|stop|rm|rmi|pull|login|info|stats|network|volume)$/;
+// Asked for nothing to run: setting up, closing, a dry run. And what only reads the code: enough to answer the lock, never a try on the receipt.
+const IDLE = /(?:^| )(?:-m (?:pip|venv|ensurepip|virtualenv)|(?:playwright )?install|close(?:-all)?|-n|--dry-run|--just-print|--list|--help|--version)(?: |$)/, READS = /(?:^| )(?:--check|--collect-only|--co|--noEmit|--syntax-check|-m (?:py_compile|compileall|json\.tool|ast))(?: |$)/;
 const MANAGERS = /^(?:npm|pnpm|yarn|bun)$/, NOT_RUN = /^(?:i|install|add|ci|remove|rm|uninstall|update|upgrade|init|create|list|ls|view|info|config|publish|login|outdated|audit|link|cache|why|pack|version)$/;
 const WRITES = /writeFile|appendFile|createWriteStream|\.write\(|\.writelines\(|write_text|write_bytes|open\([^)\n]*,\s*(?:mode\s*=\s*)?["'][wax]|Set-Content|Out-File/;
 const OWN = path.join(__dirname, "..");
@@ -59,9 +61,9 @@ function known(word, cwd) {
 const plain = (a, cwd) => WORDS.test(a) || (a.length <= 80 && /[.\\/]/.test(a) && !path.isAbsolute(a) && !/\s/.test(a) && fs.existsSync(path.resolve(cwd || ".", a)));
 
 function commandDid(command, ps, cwd, behind) {
-  const did = { edits: [], ran: "" }, bare = command.replace(/<<-?[ \t]*(["']?)([A-Za-z_]\w*)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2(?=\r?\n|$|\))/g, "$3").replace(/@(["'])\r?\n[\s\S]*?\r?\n\1@/g, "");
+  const did = { edits: [], ran: "", weak: false }, bare = command.replace(/<<-?[ \t]*(["']?)([A-Za-z_]\w*)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2(?=\r?\n|$|\))/g, "$3").replace(/@(["'])\r?\n[\s\S]*?\r?\n\1@/g, "");
   behind = behind || /(?:^|[^&>])&(?![&>\d])/.test(bare.replace(/"[^"]*"|'[^']*'/g, ""));
-  const edit = (f) => { if (f && matters(f, cwd)) { did.edits.push(f); did.ran = ""; } };
+  const edit = (f) => { if (f && matters(f, cwd)) { did.edits.push(f); did.ran = ""; did.weak = false; } };
   for (const m of bare.matchAll(/(?:^|[^<>=&\d-])(?:\d?>>?)\s*(["']?)([^\s"'&|;<>()]+)\1/g)) edit(m[2]);
   for (const s of statements(command, ps)) {
     let w = s.w.slice();
@@ -76,7 +78,7 @@ function commandDid(command, ps, cwd, behind) {
       const files = [...inline.matchAll(/["'`]([^"'`\n]+\.\w{1,6})["'`]/g)].map((m) => m[1]).filter((f) => matters(f, cwd));
       if (files.length) { files.forEach(edit); continue; }
     }
-    if (/^(?:bash|sh|zsh|pwsh|powershell)$/.test(name) && inline && !s.doc.length) { const d = commandDid(inline, /^p/.test(name), cwd, behind); did.edits.push(...d.edits); did.ran = d.ran || (d.edits.length ? "" : did.ran); continue; }
+    if (/^(?:bash|sh|zsh|pwsh|powershell)$/.test(name) && inline && !s.doc.length) { const d = commandDid(inline, /^p/.test(name), cwd, behind); did.edits.push(...d.edits); did.weak = did.weak || d.weak; did.ran = d.ran || (d.edits.length ? "" : did.ran); continue; }
     if (behind && SERVER.test(s.w.join(" "))) continue; // served is not opened
     if (name === "docker" && DOCKER.test(args[0] || "")) continue;
     if (args.some((a) => path.isAbsolute(a) && inside(path.resolve(a), OWN))) continue; // asking for the receipt is not a try
@@ -84,6 +86,9 @@ function commandDid(command, ps, cwd, behind) {
     if (MANAGERS.test(name) && NOT_RUN.test(args.find((a) => !/^-/.test(a)) || "install")) continue;
     if (MANAGERS.test(name) && args.some((a) => /^(?:lint|format|fmt|prettier)\b/.test(a))) continue;
     if (!known(w[0], cwd) && ps) continue;
+    const flat = args.join(" ");
+    if (READS.test(flat)) { did.weak = true; continue; }
+    if (IDLE.test(flat) && !/^(?:grep|curl|sort)$/.test(name)) continue;
     did.ran = [known(w[0], cwd) ? p : "a program", ...args.filter((a) => !/^-/.test(a) && plain(a, cwd)).slice(0, 2)].join(" ");
   }
   return did;
@@ -105,6 +110,7 @@ function state(id) {
     else if (l === "q+") s.wants = true;
     else if (l === "q-") { s.wants = false; s.asked = true; }
     else if (l.startsWith("e ")) { s.edits.add(l.slice(2)); s.due.add(l.slice(2)); }
+    else if (l.startsWith("f ")) { const m = /^f (\d+) (.*)$/.exec(l); if (m) s.ran.push({ at: +m[1], what: m[2], failed: true }); }
     else if (l.startsWith("k ")) { s.edits.clear(); s.due.clear(); const m = /^k (\d+) (.*)$/.exec(l); if (m) s.ran.push({ at: +m[1], what: m[2] }); }
   }
   return s;
@@ -115,13 +121,13 @@ const mark = (id, l) => cfg.note(id, l.replace(/[\r\n]+/g, " ").slice(0, 400));
 
 const any = (...l) => new RegExp(`(?<![\\p{L}\\d])(?:${l.join("|")})(?![\\p{L}\\d])`, "iu");
 const MAKE = any("make|build|create|write|design|redesign|develop|code|draft|generate|prepare|plan|set up|redo|rework|rebuild|rewrite|refactor|improve|add|organi[sz]e|i(?:['’]d| would)? (?:want|need|like)|let['’]?s",
-  "fai[st]|faire|refai[st]?|refaire|cr[ée]e[rsz]?|cr[ée]er|construi[st]|construire|d[ée]veloppe[rsz]?|cod(?:e[rsz]?)|con[çc]ois|concevoir|[ée]cri[st]|[ée]crire|r[ée][ée]cri[st]|r[ée]dige[rsz]?|pr[ée]pare[rsz]?|g[ée]n[èeé]re[rsz]?|imagine[rsz]?|am[ée]liore[rsz]?|ajoute[rsz]?|mets|mettre|organise[rsz]?|il me faut|je (?:veux|voudrais)|j['’](?:aimerais|ai besoin|aurais besoin)|(?:an?|une?) (?:(?:web)?site|(?:web ?|landing )?page|app(?:li|lication)?|game|jeu|logo|script|dashboard|poster|affiche|flyer)|on (?:fait|va faire)",
+  "fai[st]|faire|refai[st]?|refaire|cr[ée]e[rsz]?|cr[ée]er|construi[st]|construire|d[ée]veloppe[rsz]?|cod(?:e[rsz]?)|con[çc]ois|concevoir|[ée]cri[st]|[ée]crire|r[ée][ée]cri[st]|r[ée]dige[rsz]?|pr[ée]pare[rsz]?|g[ée]n[èeé]re[rsz]?|imagine[rsz]?|am[ée]liore[rsz]?|r[ée]alise[rsz]?|ajoute[rsz]?|mets|mettre|organise[rsz]?|il me faut|je (?:veux|voudrais)|j['’](?:aimerais|ai besoin|aurais besoin)|(?:landing page (?:for|pour))|(?:an?|une?) (?:\\p{L}+ ){0,2}(?:(?:web)?site|(?:web ?|landing )?page|app(?:li|lication)?|game|jeu|logo|script|dashboard|poster|affiche|flyer)|on (?:fait|va faire)",
   "haz(?:me)?|hacer|crea(?:me)?|crear|construye|escribe|diseña|desarrolla|prepara|mejora|quiero|necesito|bau(?:e|en)?|erstell(?:e|en)?|schreib(?:e|en)?|entwirf|mach(?:e|en)?|ich (?:will|möchte|brauche)|fammi|costruisci|scrivi|voglio|fa[zç]a?|crie|criar|escreva|quero|preciso");
-const TALK = /^\s*(?:what|why|how|who|when|where|which|is|are|does|did|explain|tell me|pourquoi|comment|c['’]est|est-ce|qu(?:['’]|e\b|i\b|el)|quand|où|combien|explique|dis[- ]moi|por qué|cómo|qué|warum|wie|was)(?!\p{L})/iu;
+const TALK = /^\s*(?:what(?! i (?:want|need))|why|how|who|when|where|which|is|are|does|did|explain|tell me|pourquoi|comment|c['’]est|est-ce|qu(?:['’]|e\b|i\b|el)|quand|où|combien|explique|dis[- ]moi|por qué|cómo|qué|warum|wie|was)(?!\p{L})/iu;
 const PRECISE = /`[^`]+`|[\w-]\.(?:[cm]?[jt]sx?|py|html?|css|json|md|c|cpp|ino|php|rb|go|rs|java|sh|ya?ml|txt|docx?|xlsx?|pptx?|pdf)\b|\b(?:lines?|lignes?) \d+/i;
 const NO_ASK = any("surprise(?:[- ](?:me|moi))?|(?:don['’]?t|do not|without|no need to) (?:ask|asking)(?: me)?|no questions?|nothing else|you (?:decide|choose|pick)|decide (?:for me|everything|it all|yourself)|your call|(?:choisi[st]|d[ée]cide[sz]?) (?:tout|toi|pour moi|[àa] ma place)|[àa] toi de (?:voir|choisir|d[ée]cider)|rien d['’]autre|up to you|as you like|carte blanche|sans (?:me )?(?:poser|demander)[^.]*|(?:ne )?(?:me )?pose(?:z)? (?:pas|aucune)[^.]*|pas de questions?|comme tu (?:veux|le sens)|fais au mieux|sin preguntar\\p{L}*|ohne (?:rück)?fragen");
 const NO_TEST = any("(?:don['’]?t|do not|no need to|without|skip(?: the)?) (?:run(?:ning)?|test(?:s|ing)?|check(?:ing)?|try(?:ing)?)(?: it| anything)?", "(?:sans|pas besoin de|inutile de|pas la peine de) (?:\\p{L}+ )?(?:test\\p{L}*|lancer|v[ée]rifier|essayer)|(?:ne )?(?:le |la )?(?:teste|lance|v[ée]rifie)[sz]? (?:pas|rien)");
-const OTHER = any("(?:ça|ca|cela|il|elle|qui) (?:me |m['’]|te |le |la )?fait", "(?:need|want|like) to (?:know|understand|see)", "(?:commit|push|merge|pull request|pr)");
+const OTHER = any("(?:ça|ca|cela|il|elle|qui) (?:me |m['’]|te |le |la )?fait", "(?:need|want|like) to (?:know|understand|see)", "(?:commit|push|merge|pull request|pr)", "mets? (?:à|a) jour", "let['’]?s (?:continue|go)", "add (?:an?|the) (?:comma|space|dot|line|comment|semicolon)");
 const makes = (p) => p.trim().length > 8 && !/^\s*\//.test(p) && MAKE.test(p) && !(p.length < 90 && OTHER.test(p)) && !TALK.test(p) && !PRECISE.test(p.replace(/\b[a-z]+\.(?:js|io)\b(?<=\b(?:next|node|three|vue|nuxt|react|express|d3|p5|chart|alpine|discord|socket|phaser|pixi|babylon|electron|ember|matter|tone|anime)\.(?:js|io))/gi, "")) && !NO_ASK.test(p);
 
 const NOTE = "Colindo: something has to be made here. Before any change, list for yourself the choices that would change the result and that the user did not state: who it is for, what is in and out, the look, the limits, what proves it is right. " +
@@ -155,14 +161,17 @@ function onTool(e) { // PreToolUse: Write, Edit, NotebookEdit, AskUserQuestion, 
   return null;
 }
 
-function afterTool(e) { // PostToolUse, only for calls that succeeded: a refused change changes nothing, a failed test proves nothing
+function afterTool(e) { // PostToolUse; and PostToolUseFailure for commands: a failure settles nothing, but the receipt tells it
   const id = e.session_id, t = e.tool_input || {}, file = t.file_path || t.notebook_path;
+  if (e.hook_event_name === "PostToolUseFailure" && !/^(?:Bash|PowerShell)$/.test(e.tool_name)) return;
   if (/^(?:Write|Edit|NotebookEdit)$/.test(e.tool_name)) return matters(file, e.cwd) && !tiny(t, file) && mark(id, "e " + file);
   if (LOOKS.test(e.tool_name)) return mark(id, `k ${Date.now()} browser`);
   if (!/^(?:Bash|PowerShell)$/.test(e.tool_name) || typeof t.command !== "string" || t.command.length > 200000) return;
   const did = commandDid(t.command, e.tool_name === "PowerShell", e.cwd, t.run_in_background);
   for (const f of did.edits.slice(0, 20)) mark(id, "e " + f);
-  if (did.ran) mark(id, t.run_in_background ? "w" : `k ${Date.now()} ${did.ran}`); // in the background: how it ended is not seen here
+  const failed = e.hook_event_name === "PostToolUseFailure";
+  if (did.ran && !(failed && e.is_interrupt)) mark(id, t.run_in_background ? "w" : `${failed ? "f" : "k"} ${Date.now()} ${did.ran}`); // in the background: how it ended is not seen here
+  else if (did.weak && !failed) mark(id, "w");
 }
 
 function onStop(e) {
@@ -183,7 +192,7 @@ function onStop(e) {
 function run(e) {
   if (!cfg.atLeast(e, "full")) return null;
   if (e.hook_event_name === "PreToolUse") return onTool(e);
-  if (e.hook_event_name === "PostToolUse") { afterTool(e); return null; }
+  if (/^PostToolUse(?:Failure)?$/.test(e.hook_event_name)) { afterTool(e); return null; }
   return e.hook_event_name === "Stop" ? onStop(e) : null;
 }
 
@@ -201,7 +210,7 @@ function test() { // node day.js --test
   assert(tiny({ old_string: '<p style="color:red">Hi</p>', new_string: '<p style="color:blue">Hi</p>' }, "a.html") && !tiny({ old_string: "a<b", new_string: "a>b" }, "a.js") && !tiny({ old_string: "if (a < b)", new_string: "if (a > b)" }, "a.vue") && !tiny({ old_string: "x", new_string: "y".repeat(80) }, "a.html"));
 
   // commands: [command, what ran, files changed]
-  for (const [c, ran, edits = []] of [["npm test", "npm test"], ["cd x && npm run build 2>&1 | tail -5", "npm run build"], ["node tests/a.js --port 80", "node tests/a.js"], ["uv run pytest", "pytest"], ["uv run --with x python app.py", "python"], ["conda run -n x pytest", "pytest"], ["python -m pytest -q", "python pytest"], ["for f in t/*.js; do node $f; done", "node"], ["if npm test; then echo ok; fi", "npm test"], ["command -v node", ""], ["jq . package.json", ""], ["npm run lint", ""], ["docker ps", ""], ["bash -c 'cat a.js'", ""], ["bash -c 'npm test'", "npm test"], ["npm run dev &", ""], ["python3 -m http.server 8000 & sleep 1; curl localhost:8000", "curl"], ["node a.js && npm test", "npm test"], ["zzunknown x", "a program"], ["tmux ls", ""], ["python3 -c 'print(1)'", "python3"], ["pytest -q", "pytest"], ["./tests/a.js", "a.js"],
+  for (const [c, ran, edits = []] of [["npm test", "npm test"], ["cd x && npm run build 2>&1 | tail -5", "npm run build"], ["node tests/a.js --port 80", "node tests/a.js"], ["uv run pytest", "pytest"], ["uv run --with x python app.py", "python"], ["conda run -n x pytest", "pytest"], ["python -m pytest -q", "python pytest"], ["for f in t/*.js; do node $f; done", "node"], ["if npm test; then echo ok; fi", "npm test"], ["command -v node", ""], ["python3 -m pip install x", ""], ["python3 -m venv .venv", ""], ["npx playwright install", ""], ["playwright-cli close", ""], ["make -n", ""], ["nano a.js", ""], ["python3 -m py_compile a.py", ""], ["node --check a.js", ""], ["pytest --collect-only", ""], ["jq . package.json", ""], ["npm run lint", ""], ["docker ps", ""], ["bash -c 'cat a.js'", ""], ["bash -c 'npm test'", "npm test"], ["npm run dev &", ""], ["python3 -m http.server 8000 & sleep 1; curl localhost:8000", "curl"], ["node a.js && npm test", "npm test"], ["zzunknown x", "a program"], ["tmux ls", ""], ["python3 -c 'print(1)'", "python3"], ["pytest -q", "pytest"], ["./tests/a.js", "a.js"],
     ["FOO=1 timeout 60 node a.js", "node a.js"], ["npx jest cart", "jest"], ["curl -s http://localhost:3000/", "curl"], ["playwright-cli -s=x click e4", "playwright-cli click"], ["arduino-cli compile .", "arduino-cli compile ."],
     ["git status && ls -la", ""], ["npm install express", ""], ["npm i", ""], ["node --version", ""], ["cat a.js | grep x", ""], ["npx prettier -w .", ""], ["sleep 5", ""], ["mkdir -p a && cp b c", ""],
     ["cat > a.js <<'EOF'\nconsole.log(1) // node b.js\nEOF", "", ["a.js"]], ["cat > a.js <<EOF\nx\nEOF\nnode a.js", "node a.js", ["a.js"]], ["echo hi > notes.md; node a.js > out.txt", "node a.js"], ["sed -i 's/a/b/' src/a.ts", "", ["src/a.ts"]],
@@ -209,6 +218,7 @@ function test() { // node day.js --test
     const d = commandDid(c, false, cwd); assert.strictEqual(d.ran, ran, c); assert.deepStrictEqual(d.edits, edits, c);
   }
   assert.strictEqual(commandDid(`node "${path.join(OWN, "scripts", "receipt.js")}"`, false, cwd).ran, "", "Colindo's own scripts");
+  assert(commandDid("node --check a.js", false, cwd).weak && !commandDid("node a.js", false, cwd).weak);
   // nothing secret reaches the log
   for (const c of ["curl -H 'Authorization: Bearer abc' https://u:pw@x.io/k", "deploy --token s3cretvalue sk-abcdef0123456789abcdef", "mysql -phunter2 -u root db", "node login.js hunter2", "htpasswd admin S3cretPass", "redis-cli auth MyPass123", "deploy.sh 123456789:AAHdqTcv", "aws-put wJalrXUtnFEMI/K7MDENG/bPxRfiCY", "set-token ghp_abcdefghij12345", "deploy eyJhbGci.eyJzdWIi.abc123DEF456"]) assert(!/abc|pw|s3cret|hunter|MyPass|AAHd|wJal|ghp_|eyJ/i.test(commandDid(c, false, cwd).ran), c);
 
@@ -216,8 +226,8 @@ function test() { // node day.js --test
   assert.strictEqual(commandDid("node a.js", true, cwd).ran, "node a.js"); assert.deepStrictEqual(commandDid("python3 -c \"open('a.py','w').write(''); k='https://u:hunter2@h/x.js'\"", false, cwd).edits, ["a.py"]);
 
   // which messages ask for something to be made
-  for (const p of ["Make me a landing page for my bakery", "fais moi un site pour mon boulanger", "je veux une appli qui range mes photos", "peux-tu créer un logo ?", "can you build a small game?", "Ajoute un panier au site", "Make me a Next.js site for my bakery", "Fais-moi une appli en Node.js pour ma boutique", "A website for my bakery please", "J'aurais besoin d'une page web", "Hazme una web para mi bar", "Ich brauche eine Seite für meinen Laden"]) assert(makes(p), p);
-  for (const p of ["how do I make a page?", "pourquoi ça marche pas", "ok merci", "fix the null check in `cart.js`", "add a semicolon in src/a.ts line 4", "/colindo:check", "fais une page, surprise-moi", "Make a page, don't ask me anything", "lance les tests", "c'est quoi un hook", "continue", "push it and create a PR", "commit et fais un push", "make a landing page. Decide everything yourself.", "Fais-moi un site, choisis tout toi-même", "ça fait une erreur au démarrage", "merci, ajoute rien d'autre", "I need to understand this code"]) assert(!makes(p), p);
+  for (const p of ["Make me a landing page for my bakery", "fais moi un site pour mon boulanger", "je veux une appli qui range mes photos", "peux-tu créer un logo ?", "can you build a small game?", "Ajoute un panier au site", "Make me a Next.js site for my bakery", "Fais-moi une appli en Node.js pour ma boutique", "A website for my bakery please", "Landing page for a bakery", "Bonjour, pourrais-tu réaliser un portfolio", "What I want: make a dashboard for sales", "a snake game please", "J'aurais besoin d'une page web", "Hazme una web para mi bar", "Ich brauche eine Seite für meinen Laden"]) assert(makes(p), p);
+  for (const p of ["how do I make a page?", "pourquoi ça marche pas", "ok merci", "fix the null check in `cart.js`", "add a semicolon in src/a.ts line 4", "/colindo:check", "fais une page, surprise-moi", "Make a page, don't ask me anything", "lance les tests", "c'est quoi un hook", "continue", "push it and create a PR", "commit et fais un push", "let's continue", "add a comma after the third word", "mets à jour la version", "make a landing page. Decide everything yourself.", "Fais-moi un site, choisis tout toi-même", "ça fait une erreur au démarrage", "merci, ajoute rien d'autre", "I need to understand this code"]) assert(!makes(p), p);
 
   // a session
   let id = "s"; const up = (prompt, level = "full", alone) => onPrompt({ session_id: id, prompt }, level, alone), go = (o) => run({ session_id: id, cwd, ...o });
@@ -230,7 +240,7 @@ function test() { // node day.js --test
   up("thanks"); assert.strictEqual(stop(), null, "said once: untested is an answer"); assert(state(id).edits.size, "but the receipt knows"); write("index.html"); assert.strictEqual(stop({ stop_hook_active: true }), null);
   assert.strictEqual(stop({ background_tasks: [{ type: "subagent", status: "running" }] }), null); assert.strictEqual(stop({ background_tasks: [{ type: "shell", status: "running", command: "npm test" }] }), null);
   assert(stop({ last_assistant_message: "Done. Want a dark mode?", background_tasks: [{ type: "shell", status: "running", command: "npm run dev" }] }), "neither a server left on nor an offer is a check");
-  up("go"); write("a.js"); did("git add -A"); did("python3 -m http.server 8765", { run_in_background: true }); assert(state(id).due.size, "served, never opened"); did("npm test", { run_in_background: true }); assert.strictEqual(stop(), null, "tests in the background"); assert(state(id).edits.size, "their result was not seen"); did("node a.js"); assert(!state(id).edits.size); assert.deepStrictEqual(state(id).ran.map((r) => r.what), ["node a.js"]);
+  up("go"); write("a.js"); did("git add -A"); did("python3 -m http.server 8765", { run_in_background: true }); assert(state(id).due.size, "served, never opened"); did("npm test", { run_in_background: true }); assert.strictEqual(stop(), null, "tests in the background"); assert(state(id).edits.size, "their result was not seen"); go({ hook_event_name: "PostToolUseFailure", tool_name: "Bash", tool_input: { command: "npm test" } }); assert(state(id).edits.size && state(id).ran.pop().failed, "a failure is kept, and settles nothing"); did("node a.js"); assert(!state(id).edits.size); assert.deepStrictEqual(state(id).ran.map((r) => r.what), ["npm test", "node a.js"]);
   up("go"); write("README.md"); assert.strictEqual(stop(), null, "prose"); write("b.py"); go({ hook_event_name: "PostToolUse", tool_name: "mcp__Claude_Browser__computer", tool_input: {} }); assert.strictEqual(stop(), null, "looked at in a browser");
   up("change it but no need to test it"); write("b.py"); assert.strictEqual(stop(), null, "the user said no"); up("merci"); assert(stop(), "only for that message");
   up("go"); go({ hook_event_name: "PreToolUse", tool_name: "Write", tool_input: { file_path: path.join(cwd, "z.py") } }); assert(!state(id).edits.has(path.join(cwd, "z.py")), "a change that did not happen");

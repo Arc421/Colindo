@@ -23,7 +23,7 @@ What Claude reads, including what Colindo hands to it, is part of your conversat
 | What | Where | Kept |
 |---|---|---|
 | Settings: level, language, setup, browser tests, how to reach your brain | `~/.claude/colindo/config.json` | until you delete it |
-| One log per session: agents started, tokens kept out, level, advice given; names of the code files and pages changed; programs run, with their time, common words such as `test`, and files of the project (nothing else from the command) | `~/.claude/colindo/sessions/` | removed after 30 days, when a new session starts |
+| One log per session: agents started, tokens kept out, level, advice given; names of the code files and pages changed; programs run, with their time and whether they failed, common words such as `test`, and files of the project (nothing else from the command) | `~/.claude/colindo/sessions/` | removed after 30 days, when a new session starts |
 | Nights: goal, tasks, verdicts, refused commands, figures | `~/.claude/colindo/nights/` | removed after 30 days, when a new session starts |
 | Last known plan usage | `~/.claude/colindo/limits.json` | replaced as you work |
 | Receipts: what Claude says it tried, your screenshots if it adds some, and the programs run in that session | `~/.claude/colindo/receipts/`, or where you ask | until you delete them |

@@ -4,13 +4,13 @@ const assert=require("assert"),fs=require("fs"),{play}=require("./scripted.js");
 const allow=["Bash(node:*)","Bash(ls:*)","Write","Edit","Agent"],bash=(command)=>({name:"Bash",input:{command,description:"step"}}),write=(f,content)=>({name:"Write",input:{file_path:f,content}});
 (async()=>{
   // made without asking, then "done" without trying, then a run that fails, then one that works
-  let r=await play({prompt:"Make me a small counter for my shop",allow,steps:({work})=>[write(work+"/count.js","throw 1"),write(work+"/count.js","throw 1 // v1"),"All done!",bash("ls"),bash("node count.js"),write(work+"/count.js","console.log(3)"),bash("node count.js"),"It prints 3."]});
+  let r=await play({prompt:"Make me a small counter for my shop",allow,steps:({work})=>[write(work+"/count.js","throw 1"),write(work+"/count.js","throw 1 // v1"),"All done!",bash("ls"),bash("node --check count.js"),bash("node count.js"),write(work+"/count.js","console.log(3)"),bash("node count.js"),"It prints 3."]});
   assert(r.said("-> prompt").includes("run the colindo:ask-me skill now"),"the note comes with the request");
   assert(r.said("throw 1\"").includes("refused once")&&!r.said("// v1").includes("refused once"),"the first file waits for the questions, once");
   assert(r.said("All done!").includes("count.js changed, and nothing has been run since"),"sent back: "+r.said("All done!"));
   assert.strictEqual(r.out,"It prints 3.");
   const d=r.config+"/colindo/sessions/",log=fs.readFileSync(d+fs.readdirSync(d)[0],"utf8");
-  assert.strictEqual((log.match(/^k /gm)||[]).length,1,"only the run that worked is recorded:\n"+log);assert(/^k \d+ node count\.js$/m.test(log),log);r.clean();
+  assert.strictEqual((log.match(/^k /gm)||[]).length,1,"one run worked:\n"+log);assert.strictEqual((log.match(/^f \d+ node count\.js$/gm)||[]).length,1,"and one failed:\n"+log);assert(/^k \d+ node count\.js$/m.test(log),log);r.clean();
   // a clear and small request, tried: nothing in the way
   r=await play({prompt:"In `count.js`, print 4 instead of 3",allow,steps:({work})=>[write(work+"/count.js","console.log(4)"),bash("node count.js"),"It prints 4."]});
   assert(!r.said("->").includes("Colindo: something has to be made")&&!r.said("->").includes("refused once")&&r.out==="It prints 4.",r.out);r.clean();
