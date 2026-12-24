@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1 (beta), 2026-12
+
+Learned from a real 13-hour night, run with the same method.
+
+- Night mode: write while it works and ask for more, `add` puts it in the plan with its own proof.
+- A cloud chat that works on your computer from a distance: it asks for that computer to stay awake, and plans for when it does not answer.
+
 ## 1.6.0 (beta), 2026-12
 
 - Night mode, `/colindo:night`: long work with nobody watching. Colindo asks everything before you leave, shows each task with its proof, then works alone. At levels `full` and `strict` it starts by itself when you say you are leaving.

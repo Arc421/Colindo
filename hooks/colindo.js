@@ -1,4 +1,4 @@
-// colindo.js v1.6.0: the Colindo method. What runs depends on the level (hooks/config.js):
+// colindo.js v1.6.1: the Colindo method. What runs depends on the level (hooks/config.js):
 //   off     nothing.
 //   low     sub-agents only: advice on Agent calls that load everything, and a delegation reminder when the request holds several tasks; plus the guard before a git push (guard.js).
 //   medium  low + memory after compaction (memory.js) + large outputs (outputs.js) + the linked brain.

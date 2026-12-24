@@ -25,7 +25,7 @@ Aim: the user comes back to finished work that they can trust. Alone, a wrong gu
 - what must not be touched;
 - what cannot be undone, one by one, only what this work could need: "Push to GitHub (branch x)?", "Put the site online?". Not ticked: prepared, then left waiting;
 - when they come back, and how much usage to spend: give what `facts` says, an estimate from past nights if there are any, and ask what part of the week to keep. When the 5-hour limit is reached: wait for the reset and go on, or stop there;
-- the computer, if there is one here: switch the screen off now? once finished: stay on, sleep, or shut down? It is kept awake in any case;
+- the computer, if there is one here: switch the screen off now? once finished: stay on, sleep, or shut down? It is kept awake in any case. In a cloud chat that works on their computer from a distance, that computer is the weak point: it stays plugged in with its sleep turned off, and you agree on what goes on without it;
 - time left at the end: which extras, in order? "None" is an answer.
 
 You started this mode on your own: the first question of the first card is whether they are really leaving, with "No, just do it now" as a way out. They take it: work as usual, and do not come back to it.
@@ -54,7 +54,7 @@ Last words to the user, three lines at most: it has started, when it ends, what 
 
 For each task: `N begin 3`, do it, test it yourself, then a new `colindo:checker` agent with the brief that `begin` gives. It has to say PASS, then `N done 3`. The hook reads the verdict in the agent's own report.
 
-- **Split the work out.** Tasks that touch different files go together, one agent each (`colindo:coder`, `colindo:worker`), and their checks too. You keep the thread: your context has to last all night.
+- **Split the work out.** Tasks that touch different files go together, one agent each (`colindo:coder`, `colindo:worker`), and their checks too. You keep the thread: your context has to last all night. Heavy builds and renders go one at a time: two at once can run out of memory and stop everything.
 - **It fails**: fix the cause, then a new checker. Three failures: a really different approach. That one fails too: `N drop 3 why`, put the files back, go on. Never lower the proof, weaken a test or word around a failure.
 - **Blocked by something only the user has** (access, permission, file): a new checker confirms it ("Blocked by: …" in the brief), then `N drop 3 why`.
 - **A choice nobody foresaw**: the safest one that can be undone, noted with `N wait "the choice, and what I took"`.
@@ -76,5 +76,7 @@ Then the extras, if there is time. Then the big check: `colindo:checker` on the 
 Not everything is done: the first sentence says so, with the number, and the dropped tasks come next. A half success told as a success is the one thing they will not forgive.
 
 One line to their phone too, if a notification tool is there (PushNotification). Delete the wake-up. Then stop: the computer does what was asked ten minutes later, unless they write.
+
+They look in and ask for more: write it as tasks with their proof, `N add <file>`, and go on.
 
 They say stop, or want to take over: `N stop` (it only works once they have written), then where things stand, in a few lines.

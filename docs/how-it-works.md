@@ -60,6 +60,8 @@ What is code, and does not depend on Claude's good will:
 | It survives a compaction | the plan is in a file, and comes back with the next step |
 | The computer stays awake | a small process asks the system, and lets go at the end, at your hour plus one, or if Claude Code closes; it starts again when you resume the session. The night refuses to start on battery. Sleep or shutdown at the end is dropped if somebody used the keyboard or the mouse in the last 5 minutes (Windows, macOS) |
 
+**Where it comes from.** On the night of 23 to 24 December 2026, Claude spent 13 hours criticising and improving a 3D house one can walk through, with the same method given by hand, before it was a mode of Colindo. The user looked in during the first hours, then not at all for the last ten. It noticed that an export had failed while its script carried on, and fixed the script; it measured stutters in front of the house, and its last report says they are gone. It also ended with points it called "still to improve", which night mode would have sent back to work or put first. So this run is proof of the method, not of the locks above: those are tested by a scripted night in the real Claude Code (`tests/test_night.js`).
+
 <details>
 <summary>What it does not do</summary>
 
