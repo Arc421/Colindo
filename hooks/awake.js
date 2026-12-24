@@ -1,7 +1,7 @@
 // awake.js: night mode. Keeps the computer awake while Claude works alone, turns the screen off, and sleeps or shuts down once the night is over.
 // A detached "keeper" (node awake.js keep <stateFile>) reads the state file that the rest of night mode writes, and owns a "holder" process
 // that keeps the system awake and dies with it. The keeper's own report is <stateFile>.awake: { ok, method, why, keeper, holder }.
-// CLI: node awake.js power | keep <stateFile> | --test
+// CLI: node awake.js power | screen <seconds> | keep <stateFile> | --test
 // shortcut: closing the lid or pressing the power button still puts the computer to sleep, tell the user before the night if that is not enough.
 const fs = require("fs"), path = require("path"), os = require("os");
 const { spawn, execFileSync } = require("child_process");
@@ -272,7 +272,14 @@ function startKeeper(stateFile) {
   return { ok: false, method, why: "the keeper gave no answer" };
 }
 
-module.exports = { power, screenOff, startKeeper, held, idle };
+// Off in a moment, so that the user can read the last message. "" when it will, or why not.
+function screenLater(seconds, standby) {
+  const r = screenOff({ exec: () => "", standby });
+  if (r.ok) spawn(process.execPath, [__filename, "screen", String(seconds)], { detached: true, stdio: "ignore", windowsHide: true, cwd: os.tmpdir() }).unref();
+  return r.ok ? "" : `Screen left on: ${r.why}. Say so.`;
+}
+
+module.exports = { power, screenOff, screenLater, startKeeper, held, idle };
 
 // ---- tests
 
@@ -405,5 +412,6 @@ if (require.main === module) {
   const [cmd, arg] = process.argv.slice(2);
   if (cmd === "--test") test().catch((e) => { console.error(e); process.exit(1); });
   else if (cmd === "power") console.log(JSON.stringify(power()));
+  else if (cmd === "screen") setTimeout(() => screenOff(), Math.min(600, +arg || 0) * 1000);
   else if (cmd === "keep" && arg) main(path.resolve(arg)).then(() => process.exit(0), () => process.exit(1));
 }

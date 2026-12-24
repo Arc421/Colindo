@@ -53,10 +53,10 @@ What is code, and does not depend on Claude's good will:
 
 | Lock | How |
 |---|---|
-| A task is done only once proved | the hook reads the verdict in the report of `colindo:checker`, an agent that knows the goal and the proof, not how the work was done. "Pass, except this point" counts as a failure |
+| A task is done only once proved | the hook reads the verdict in the report of `colindo:checker`, an agent that knows the goal and the proof, not how the work was done. "Pass, except this point" counts as a failure, and the same agent cannot turn its own failure into a pass. Under git, a file changed after the final check makes that check start again |
 | The night does not stop halfway | the `Stop` hook sends Claude back to the next step until the plan, the final check and the critic are through, or the time is over. Only you can stop it before, by writing. A task is given up only after four failed checks, or when the checker confirms that nobody but you can unblock it |
 | Nobody is asked anything | questions, plans to approve and permission requests are refused, noted, and the work goes on. It never gives a permission in your place |
-| Nothing irreversible without your tick | pushes, publications, messages, payments and deletions outside the project are recognised by the words of the command or the name of the connector's tool |
+| Nothing irreversible without your tick | pushes, merges, publications, messages, payments and deletions are recognised by the words of the command or the name of the connector's tool. A push can be limited to one branch; rewriting or deleting on the remote is a separate tick. In the project, what git holds or what the night made can go; a `.env` or your data cannot |
 | It survives a compaction | the plan is in a file, and comes back with the next step |
 | The computer stays awake | a small process asks the system, and lets go at the end, at your hour plus one, or if Claude Code closes; it starts again when you resume the session. The night refuses to start on battery. Sleep or shutdown at the end is dropped if somebody used the keyboard or the mouse in the last 5 minutes (Windows, macOS) |
 
