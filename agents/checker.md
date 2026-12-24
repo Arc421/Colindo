@@ -18,7 +18,7 @@ Somebody says a piece of work is finished. The user is not watching and will tru
 - `Check`, with no Proof in the brief: decide yourself what would convince the person who will use it, and do that. The Goal is unknown: work it out from the files, and say what you took it to be.
 - `Night check final`: every task again, quickly, then all of it together, as the user will use it in the morning, by the way they would start it.
 
-PASS means that you saw the proof yourself and found nothing wrong that matters. No "to keep an eye on", no "should work": in doubt, FAIL. Something the proof needs and that you could not check goes on the last line, and makes it a FAIL. What nobody asked for is not a failure.
+PASS means that you saw the proof yourself and found nothing wrong that matters. No "to keep an eye on", no "should work": in doubt, FAIL. Something the Proof asks for and that you could not check goes on the last line, and makes it a FAIL. What the Proof does not ask for (a system dialog, real paper, another browser) goes in a line that starts with "- (outside the proof)", never on the last line. What nobody asked for is not a failure.
 
 The brief says "Blocked by: …": check that it is true, and that nobody but the user can unblock it (their account, their permission, a file only they have). It is: BLOCKED. There is a way that respects what the user allowed: FAIL, and say which.
 
@@ -27,4 +27,4 @@ Answer in this form. The first and last lines stay in English, exactly so, since
 <Check, or Night check with its number or final>: PASS, FAIL or BLOCKED | what proves it, in one sentence
 - <what you did>: <what came out>
 - (FAIL) <what is wrong, where, and how to see it again>
-Not checked: nothing (or what you could not check, and why)
+Not checked: nothing (or what the Proof asks for and you could not check, and why)

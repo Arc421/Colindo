@@ -187,7 +187,7 @@ function decide(s, now, isAlive) {
   return now >= s.endAt ? s.end : "hold";
 }
 
-// io: { read(previous), now(), wait(), alive(pid), hold(), report(info), act(kind) }
+// io: { read(previous), now(), wait(), alive(pid), hold(), report(info), act(kind), slept(from, to) }
 async function keep(io) {
   let s = io.read(null), holder = null;
   try {
@@ -211,7 +211,9 @@ async function keep(io) {
           if (first) return "cannot"; // later failures are retried at the next turn
         }
       }
+      const before = io.now();
       await io.wait();
+      if (io.now() - before > 5 * 60e3) io.slept(before, io.now()); // nobody was running: lid closed, sleep, hibernation
       s = io.read(s);
     }
   } finally { if (holder) await holder.release(); }
@@ -244,6 +246,10 @@ async function main(stateFile) {
         fs.writeFileSync(tmp, JSON.stringify({ method: METHOD[process.platform] || "none", keeper: process.pid, holder: 0, ...info }));
         fs.renameSync(tmp, report(stateFile));
       } catch (_) { fs.rmSync(tmp, { force: true }); }
+    },
+    slept: (from, to) => {
+      const night = require("./night.js"), id = path.basename(stateFile, ".json"), at = (t) => new Date(t).toLocaleTimeString("sv").slice(0, 5);
+      try { if (night.read(id)?.status === "active") night.update(id, (x) => { x.incidents.push({ at: to, what: `the computer slept from ${at(from)} to ${at(to)} (lid closed, or sleep asked by hand)` }); }); } catch (_) { /* only a line of the report */ }
     },
     act: (kind) => { clean(); try { const n = idle(); if (n === null || n > PRESENT) action(kind); } catch (_) { /* nobody to tell: the computer stays on */ } },
   });
@@ -288,28 +294,29 @@ async function test() { // node awake.js --test : nothing here sleeps, shuts dow
   const assert = require("assert"), t = fs.mkdtempSync(path.join(os.tmpdir(), "awake-"));
 
   // The loop, with a fake clock and fake actions. `steps[i]` is what the state file says at turn i.
-  async function scene(steps, { dead = [], crash = [], refuse = [] } = {}) {
+  async function scene(steps, { dead = [], crash = [], refuse = [], nap = 0 } = {}) {
     let turn = 0, holds = 0, holding = 0, now = 1000;
-    const acts = [], reports = [];
+    const acts = [], reports = [], naps = [];
     const result = await keep({
       read: (previous) => { assert(turn < steps.length, "the keeper did not quit"); const s = steps[turn]; return s === "half" ? previous : s; },
       now: () => now,
-      wait: async () => { turn++; now += TICK; },
+      wait: async () => { turn++; now += TICK + (turn === 1 ? nap : 0); },
       alive: (pid) => !dead.includes(pid),
       hold: () => {
         const n = holds++; let up = !refuse.includes(n); holding++;
         return { pid: 100 + n, ready: Promise.resolve({ ok: up, why: up ? "" : "no" }), alive: () => up && !(crash.includes(n) && turn > 0), release: async () => { if (up !== null) { holding--; up = null; } } };
       },
-      report: (r) => reports.push(r),
+      report: (r) => reports.push(r), slept: (from, to) => naps.push(to - from),
       act: (kind) => { assert.strictEqual(holding, 0, "released before the action"); acts.push([kind, now]); },
     });
     assert.strictEqual(holding, 0, "nothing left holding");
-    return { result, holds, acts, reports, turn };
+    return { result, holds, acts, reports, turn, naps };
   }
   const active = { status: "active", deadline: 1e9, pid: 7, end: "none" };
   const ended = (more) => ({ status: "ended", ended: 500, endAt: 1000 + 2 * TICK, end: "sleep", user: 400, ...more });
   const quiet = async (steps, o) => { const r = await scene(steps, o); assert.strictEqual(r.result, "quit"); assert.deepStrictEqual(r.acts, []); return r; };
 
+  assert.strictEqual((await quiet([active, active, { status: "stopped" }], { nap: 36e5 })).naps.length, 1, "an hour asleep is noticed"); assert.strictEqual((await quiet([active, { status: "stopped" }])).naps.length, 0);
   let r = await quiet([active, active, { status: "stopped" }]);
   assert(r.turn === 2 && r.holds === 1 && r.reports[0].ok && r.reports[0].holder === 100, "active holds, stopped releases");
   await quiet([active, "gone"]);

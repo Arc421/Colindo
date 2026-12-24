@@ -89,7 +89,7 @@ What is code, and does not depend on Claude's good will:
 <details>
 <summary>What it does not do</summary>
 
-- Closing the lid, a power cut, a restart or a lost connection still stop the work. Open the same conversation again (`claude --continue`) and the plan comes back; say how long it has from now, since the time lost is not given back by itself.
+- Closing the lid, a power cut, a restart or a lost connection still stop the work. Open the same conversation again (`claude --continue`) and the plan comes back; say how long it has from now, since the time lost is not given back by itself. If the computer slept, the report says from when to when.
 - In a permission mode other than auto, what needs a yes is refused all night: it asks you to switch before starting. It never switches by itself.
 - The list of irreversible actions is a net, not a wall. It knows the common commands, not all of them: a script that pushes or sends by itself gets through, and so does a click in a browser. Claude Code's own permissions stay in charge.
 - A verdict is an agent's: it runs the proof, but can miss what nobody thought of. Hence the card where you approve the proofs.

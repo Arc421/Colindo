@@ -391,7 +391,7 @@ function command([cmd, ...rest], id = process.env.CLAUDE_CODE_SESSION_ID, input 
     `Say only this, in the user's language: "Task ${n} of ${s.tasks.length}: dropped, set back."\nNext: ${next(after, now).text}`;
 }
 
-module.exports = { onPrompt, gate, read, WAKE };
+module.exports = { onPrompt, gate, read, update, WAKE };
 
 function test() { // node night.js --test
   const assert = require("assert"), os = require("os"), t = fs.mkdtempSync(path.join(os.tmpdir(), "ngt-")), id = "s-1", cwd = path.join(t, "work");
