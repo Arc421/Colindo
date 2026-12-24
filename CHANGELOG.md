@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.71 (beta), 2026-12
+
+- The check before a push no longer stops a Python or Node script that only mentions a push in a text.
+- A web page: [colindo.arc421.fr](https://colindo.arc421.fr).
+
 ## 1.5.70 (beta), 2026-12
 
 First public version.

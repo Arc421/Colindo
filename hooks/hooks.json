@@ -1,5 +1,5 @@
 {
-  "description": "Colindo 1.5.70: method by level, agent checks, memory after compaction, large outputs kept out of context, new model alert, guard before a git push, level band",
+  "description": "Colindo 1.5.71: method by level, agent checks, memory after compaction, large outputs kept out of context, new model alert, guard before a git push, level band",
   "modules": [
     "./band/register.tsx"
   ],

@@ -213,7 +213,8 @@ const CODE = /^(python[\d.]*|node|ruby|perl|php|deno|bun|awk|gawk)$/; // refused
 const RUNS = /^(bash|sh|zsh|dash|ksh|fish|pwsh|powershell|cmd|iex|invoke-expression|xargs|ssh|source|eval|python[\d.]*|node|ruby|perl|php|deno|bun)$/;
 const PUSH_WORD = /(^|[^\w-])push($|[^\w-])/;
 const PUSH_CODE = /\bgit(\.exe)?\b[^\n;|&]{0,40}?\b(push|send-pack)\b(?![\w-])/;
-const EXEC = /subprocess|system|exec|spawn|popen|child_process|shell_exec|passthru|proc_open|getline|qx\b|\|\s*"/i;
+// "operatingSystem" or "executed" in a text starts nothing.
+const EXEC = /subprocess|\bsystem\b|exec(?!uted|ution|utable|utive)|spawn|popen|child_process|passthru|proc_open|getline|qx\b|\|\s*"/i;
 const spawnsPush = (code, name) => PUSH_CODE.test(code) && (EXEC.test(code) || (/^(ruby|perl|php)$/.test(name) && code.includes("`"))); // elsewhere ` is only text
 // Runners of other tools (npx jest, npm test) and `find` whose -exec only reads: their arguments are text.
 const quiet = (s, name) => PRINTS.has(name) || (/^(npx|pnpm|yarn|npm|bunx)$/.test(name) && /^(jest|vitest|mocha|test|t|version)$/.test(s.w[1])) ||
@@ -875,7 +876,7 @@ async function test() {
     "command git push", "echo origin | xargs git push", "echo push | xargs git", "xargs -I {} git push origin {}", 'eval "git push"', 'bash -c "git push"', "sh -ec 'cd x && git push'", "bash <<EOF\ngit push\nEOF",
     "cat <<EOF | sh\ngit push\nEOF", 'echo "git push" | bash', 'bash <<< "git push"', 'ssh host "cd repo && git push"', "find . -name .git -execdir git push \\;", "g=git; $g push", '"$GIT" push', "$(which git) push",
     "`which git` push", 'c="git push"; $c', "v=push; git $v", "git push origin $(git branch --show-current)", "git push $REMOTE", 'out="$(git push 2>&1)"', 'echo "$(git push)"', 'git commit -m "`git push`"',
-    "git -c remote.origin.url=../x push", "git --git-dir=.git push", "python3 -c \"import os; os.system('git push')\"", "python3 - <<EOF\nimport subprocess\nsubprocess.run(['git', 'push'])\nEOF",
+    "git -c remote.origin.url=../x push", "git --git-dir=.git push", "python3 -c \"import os; os.system('git push')\"", "python3 -c \"import os; os.execvp('git', ['git', 'push'])\"", "ruby -e 'c = \"git push\"; system c'", "python3 -c \"from os import system as s; s('git push')\"", "python3 - <<EOF\nimport subprocess\nsubprocess.run(['git', 'push'])\nEOF",
     "node -e \"require('child_process').execSync('git push')\"",
     "node -e \"require('child_process').spawnSync('git',['push'])\"", "python3 -c 'import subprocess;subprocess.run([\"git\",\"push\"])'", "awk 'BEGIN{system(\"git push\")}'", "perl -e '`git push`'", "find . -exec sh -c 'git push' \\;", "git subtree push --prefix=lib origin main", "git send-pack ../x.git main", "git lfs push --all origin", "git submodule foreach git push",
     "git submodule foreach 'git push'", "git rebase -x 'git push' main", "git pp", "git up", "git sh", "git -c alias.zz=push zz", "git config alias.yy push && git yy", "git push --recurse-submodules=on-demand", "git push --recurse-submodules=only"])
@@ -888,7 +889,8 @@ async function test() {
   // ordinary commands with the word pass
   for (const c of ['git commit -m "add push notifications"', 'git add . && git commit -m "then git push"', 'grep -rn "git push" docs', "rg 'git push' . | head", "echo 'git push'", "echo git push", "ls # git push",
     "git commit -m \"$(cat <<'EOF'\nfix: \"quote\ngit push\nEOF\n)\"", "git commit -F - <<EOF\ngit push\nEOF", "cat > deploy.md <<EOF\nRun git push.\nEOF", "tee -a notes <<'EOF'\ngit push\nEOF",
-    "cat <<EOF > a.sh\ngit push\nEOF", "python3 - <<EOF\nopen('a.md','w').write('then git push')\nEOF", "npm run push-icons", "docker push me/app", "docker push $IMAGE", "git stash push", "git stash push -m 'git push'",
+    "cat <<EOF > a.sh\ngit push\nEOF", "python3 - <<EOF\nopen('a.md','w').write('then git push')\nEOF",
+    "python3 - <<EOF\nd = {'operatingSystem': 'Linux', 'text': 'executed before a git push'}\nEOF", "npm run push-icons", "docker push me/app", "docker push $IMAGE", "git stash push", "git stash push -m 'git push'",
     "awk '/git push/ {print}' notes", "perl -ne 'print if /git push/' notes", 'npx jest -t "git push"', 'jest -t "git push"', 'npm test -- -t "git push"', 'psql -c "select \'git push\'"',
     'claude -p "explain git push"', 'find . -name "*.md" -exec grep -n "git push" {} \\;', "python3 -c \"print('git push')\"", "python3 - <<EOF\nopen('a.md','a').write('run `git push` after')\nEOF", "node -e \"console.log('git push')\"",
     "git push --help", "git push --dry-run", "git push -n origin main", "git push origin --delete main", "git push origin :main", "git push --tags", "git log --grep push", "git log --oneline | grep push", "git st", "git nothing",
