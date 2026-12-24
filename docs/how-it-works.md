@@ -15,7 +15,7 @@ The details behind the [README](../README.md). For what it reads, keeps and send
 | `colindo:critic` | Opus, medium | read, shell | judge whether the result reaches the goal, without the reasoning |
 | `colindo:tester` | Sonnet, medium (Haiku for a simple check) | files, shell | use a web page like a visitor: clicks, forms, hidden errors, phone width |
 
-The critic can start the tester itself when the result has a web page. None of them has a connector or a skill. The audit adds two, read-only: `colindo:audit-worker` (Haiku) and `colindo:audit-engineer` (Sonnet, effort high, with the web).
+The critic can start the tester itself when the result has a web page. None of them has a connector or a skill. Night mode adds `colindo:checker` (Sonnet, effort high). The audit adds two, read-only: `colindo:audit-worker` (Haiku) and `colindo:audit-engineer` (Sonnet, effort high, with the web).
 
 Without Colindo, a general-purpose agent leaves with everything:
 
@@ -34,11 +34,45 @@ If it really needs a connector, add a line "Connector: <name>" to the brief.
 ## The path of a request
 
 1. **Checkable goal**: if the request is vague, `ask-me` first asks the questions that matter. Then we set what we want and how we will know it is done.
-2. **Loop**: try, check, fix, 3 attempts at most, proof at the end. Long work without you: Claude offers a `/goal` line, Claude Code's native loop.
+2. **Loop**: try, check, fix, 3 attempts at most, proof at the end. Long work without you: night mode, below.
 3. **Work in parallel**: a list of things to do or fix is first split by file or area. Parts that touch different files go out together, one agent each, with a Goal / Check / Means / Limits / Output brief. The orchestrator, the main conversation, keeps what is tiny, shared, or within its reach only, and moves it forward instead of waiting for a build.
 4. **Failure**: Haiku fails, we try again on Sonnet with the reason. Sonnet fails, the orchestrator explains and asks before trying itself.
 5. **Independent critic**: for non-trivial development or creation, `colindo:critic` gets the main goal and the result, nothing else: no reasoning, choices or doubts. The orchestrator judges its remarks against the request. 3 passes at most; if only minor points are left, it stops and reports them.
 6. **Report**: `Task: … | Status: done / partial / failed | Proof: …`, then the state of things and the next steps.
+
+## Night mode
+
+`/colindo:night`, or by itself at levels `full` and `strict` when you say you are leaving. Four moments:
+
+1. **Before you leave**: Claude goes through the work in its head and asks everything it would have asked at 3 a.m.: the result, the forks, what must not be touched, what may be done that cannot be undone, the time, the usage, the computer, the extras. The last card shows each task with what will prove it.
+2. **Rehearsal**: tests, tools, sites and permissions are tried while you can still say yes.
+3. **Alone**: one line per finished task. A failed check is fixed; after three, another approach; then the task is dropped and its files put back.
+4. **When you come back**: what is finished, what is not, what waits for your yes, the figures, how to try it.
+
+What is code, and does not depend on Claude's good will:
+
+| Lock | How |
+|---|---|
+| A task is done only once proved | the hook reads the verdict in the report of `colindo:checker`, an agent that knows the goal and the proof, not how the work was done. "Pass, except this point" counts as a failure |
+| The night does not stop halfway | the `Stop` hook sends Claude back to the next step until the plan, the final check and the critic are through, or the time is over |
+| Nobody is asked anything | questions, plans to approve and permission requests are refused, noted, and the work goes on. It never gives a permission in your place |
+| Nothing irreversible without your tick | pushes, publications, messages, payments and deletions outside the project are recognised by the words of the command or the name of the connector's tool |
+| It survives a compaction | the plan is in a file, and comes back with the next step |
+| The computer stays awake | a small process asks the system, and lets go at the end, at your hour plus one, or if Claude Code closes. It refuses to start on battery |
+
+<details>
+<summary>What it does not do</summary>
+
+- Closing the lid, a power cut or a forced update still stop the work.
+- In a permission mode other than auto, what needs a yes is refused all night: it asks you to switch before starting. It never switches by itself.
+- The list of irreversible actions is a net, not a wall: a script that pushes or sends by itself gets through. Claude Code's own permissions stay in charge.
+- A verdict is an agent's: it runs the proof, but can miss what nobody thought of. Hence the card where you approve the proofs.
+- The part of the week to keep is only watched where Claude Code gives the figure (terminal and desktop app, recent versions), and only between tasks. Waiting for a usage limit to reset is Claude Code's own feature: three times at most.
+- Cloud chats: nothing to keep awake, and no usage figure.
+- Screen off by command is not possible on Windows with Modern Standby, nor on Linux with Wayland.
+- "I am leaving" is recognised by words in a few European languages; beyond that, Claude has to understand it by itself.
+
+</details>
 
 ## Memory after compaction
 
@@ -140,9 +174,13 @@ It started with a bill: on 15 December 2026, one user's sessions had started 152
 | | alert if the model was never audited on this machine | full |
 | | after compaction, the memory | medium |
 | `UserPromptSubmit` | delegation reminder, only if the request looks like several tasks; new rules when the level changes; setup offered once | low |
+| | night mode, if the message leaves Claude alone | full |
 | `PreToolUse` (Agent, Task) | agent checks | low |
 | `PreToolUse` (Bash, PowerShell) | the guard, only for a `git push` | low |
+| `PreToolUse` (Bash, PowerShell, `mcp__*`, questions, plans), `PermissionRequest`, `Stop`, `StopFailure` | night mode, only while a night runs | low |
+| `SubagentStop`, `PostToolUse` (`SubagentHandback`) | reads the verdicts of the checker and the critic during a night | low |
 | `SubagentStart` | counts the agents of the session | low |
+| `SessionStart` (compact, resume) | the plan of the night, if one runs | low |
 | `PreCompact` | instructions for the summary | medium |
 | `PostToolUse` (Bash, PowerShell, `mcp__*`) | large outputs | medium |
 
@@ -154,7 +192,9 @@ Settings are in `colindo/config.json` in Claude's config folder (`~/.claude`), c
 <summary>The tests</summary>
 
 ```bash
-for f in config colindo guard memory outputs doctor; do node hooks/$f.js --test; done
+for f in config colindo guard memory outputs doctor awake night; do node hooks/$f.js --test; done
+node tests/test_awake.js         # the system sees the request to stay awake
+node tests/test_night.js         # a whole night in the real Claude Code, with a scripted model
 python3 tests/test_scripts.py   # py -3 on Windows
 python3 tests/test_images.py
 claude plugin test .            # the band

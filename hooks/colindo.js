@@ -1,12 +1,12 @@
-// colindo.js v1.5.71: the Colindo method. What runs depends on the level (hooks/config.js):
+// colindo.js v1.6.0: the Colindo method. What runs depends on the level (hooks/config.js):
 //   off     nothing.
 //   low     sub-agents only: advice on Agent calls that load everything, and a delegation reminder when the request holds several tasks; plus the guard before a git push (guard.js).
 //   medium  low + memory after compaction (memory.js) + large outputs (outputs.js) + the linked brain.
-//   full    medium + the method: ask-me, goal, try / check / fix loop, web tests, independent critic.
+//   full    medium + the method: ask-me, goal, try / check / fix loop, web tests, independent critic, night mode offered when the user leaves (night.js).
 //   strict  full + agent calls that cost too much are refused, those of other plugins included.
 // Agents: worker (haiku), coder (sonnet), tester (sonnet or haiku), with an explicit effort. One exception: colindo:critic, on Opus, who sees only the goal and the result.
 // Switch: /colindo:level, COLINDO=off, or a .no-colindo file in the session folder.
-const fs = require("fs"), path = require("path"), cfg = require("./config.js");
+const fs = require("fs"), path = require("path"), cfg = require("./config.js"), night = require("./night.js");
 
 const METHOD = "Colindo method. Aim: a checked result without wasted tokens; how you get there is up to you. " +
   "Work request that is vague, or missing a choice that changes the result: run the colindo:ask-me skill before acting. " +
@@ -18,7 +18,7 @@ const METHOD = "Colindo method. Aim: a checked result without wasted tokens; how
   "as soon as a part is worth more than a handful of tool calls; do yourself what is tiny, shares a file, or needs what only you know or can reach. " +
   "Never just wait for a build, a render or a download: run it in the background and move another part forward. " +
   "Non-trivial development or creation: have colindo:critic review the result, giving it only the main goal and the result, never your reasoning; " +
-  "judge its remarks against the request. Long work without the user: offer a ready-to-paste /goal line.";
+  "judge its remarks against the request. The user leaves you alone with long work, in whatever words or language (tonight, while I am out, do not wait for me): run the colindo:night skill before anything else.";
 const EXTRACT = "Large log, data or page: extract what you need with a script or a search instead of reading it all.";
 const REMINDER = "Colindo: this request seems to hold several tasks. Split them by file or area before starting, and say the split in one line. Send out together, in one message, " +
   "the parts that touch different files and are worth more than a handful of tool calls: colindo:worker (haiku) or colindo:coder (sonnet). Keep the rest, and move it forward while they work. " +
@@ -31,7 +31,7 @@ const SETUP = "Colindo has just been installed on this machine and is not set up
 
 const NO_MODEL = new Set(["web-fetch", "claude-code-guide", "statusline-setup"]); // tools dressed up as agents
 // Agents whose frontmatter sets model and effort: nothing to ask of the call.
-const PINNED = /^colindo:(worker|coder|critic|tester|audit-worker|audit-engineer)$/;
+const PINNED = /^colindo:(worker|coder|critic|tester|checker|audit-worker|audit-engineer)$/;
 // Agents that inherit every tool (no type = general-purpose).
 const GENERALISTS = new Set([undefined, "", "general-purpose", "claude"]);
 const CONNECTOR = /^\s*(?:[-*]\s+)?(?:\*\*)?connect(?:or|eur)s?[^\S\n]*(?:\*\*)?[^\S\n]*:(?:\*\*)?[^\S\n]*(?!none\b|no\b|aucun|non\b|pas\b)[\p{L}\d]/imu;
@@ -77,7 +77,9 @@ function onPrompt(e) {
       medium: "The method, the critic and ask-me no longer apply on their own. " + rules("medium"), full: rules("full"), strict: rules("strict") }[level]);
   } else if (typed) out.push(`Colindo level is ${level}.`);
   if (level !== "off" && !typed) {
-    if (severalTasks(e.prompt)) out.push(REMINDER);
+    const alone = night.onPrompt(e, level);
+    if (alone) out.push(alone);
+    else if (severalTasks(e.prompt)) out.push(REMINDER);
     // Cloud chats start on a new machine every time: the offer would come back in each of them.
     if (process.env.CLAUDE_CODE_REMOTE !== "true" && !["done", "later"].includes(cfg.read().setup) && (cfg.read().offers || 0) < 3) {
       if (!/^\s*\/colindo:/.test(e.prompt)) { out.push(SETUP); try { cfg.save({ offers: (cfg.read().offers || 0) + 1 }); } catch (_) { out.pop(); } } // cannot be remembered: do not offer it at every message

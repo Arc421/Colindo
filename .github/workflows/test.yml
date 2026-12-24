@@ -30,7 +30,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
-      - run: for f in config colindo guard memory outputs doctor; do echo "== $f"; node "hooks/$f.js" --test || exit 1; done
+      - run: for f in config colindo guard memory outputs doctor awake night; do echo "== $f"; node "hooks/$f.js" --test || exit 1; done
         timeout-minutes: 10
+      - run: node tests/test_awake.js # the system must list the request of night mode
+        timeout-minutes: 5
       - run: python tests/test_scripts.py
       - run: python tests/test_images.py

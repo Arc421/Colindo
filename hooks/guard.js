@@ -609,6 +609,8 @@ const some = (l) => l.slice(0, SHOWN).map((x) => "- " + x).join("\n") + (l.lengt
 const ALONE = "Colindo checks what a push sends, so it must be alone. Run the rest first, then `git push ...` as a separate plain command. If this command does not push, write the text to a file or rephrase it.";
 
 async function handle(e) {
+  const held = require("./night.js").gate(e); // night mode: what the user did not allow in the evening
+  if (held) return held;
   const command = e && e.tool_input && e.tool_input.command;
   if (typeof command !== "string" || !/git|push|send-pack/i.test(command) || cfg.level(e) === "off") return null;
   let result;

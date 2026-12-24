@@ -1,5 +1,5 @@
 {
-  "description": "Colindo 1.5.71: method by level, agent checks, memory after compaction, large outputs kept out of context, new model alert, guard before a git push, level band",
+  "description": "Colindo 1.6.0: method by level, agent checks, memory after compaction, large outputs kept out of context, new model alert, guard before a git push, level band, night mode",
   "modules": [
     "./band/register.tsx"
   ],
@@ -42,6 +42,19 @@
               "${CLAUDE_PLUGIN_ROOT}/hooks/guard.js"
             ],
             "timeout": 20
+          }
+        ]
+      },
+      {
+        "matcher": "^(AskUserQuestion|EnterPlanMode|ExitPlanMode|mcp__.*)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
+            ],
+            "timeout": 10
           }
         ]
       }
@@ -95,6 +108,19 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PreCompact": [
@@ -124,6 +150,19 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStart": [
@@ -134,6 +173,63 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/hooks/colindo.js"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "colindo:checker|colindo:critic",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/night.js"
             ],
             "timeout": 10
           }

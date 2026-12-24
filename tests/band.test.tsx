@@ -108,6 +108,18 @@ test('a read error keeps the last known state', async ($, on) => {
   expect(await texts(ui)).toContain('agents 1')
 })
 
+test('plan usage is written for night mode, only when there is a reading', async ($, on) => {
+  const m = machine(on, {})
+  let rateLimits: { kind: string; percentUsed: number }[] = []
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits } }) as never)
+  on('fs.write', ($, e) => { m.files[e.path] = String(e.text); return { value: {} } as never })
+  await start($)
+  expect(`${DIR}/limits.json` in m.files).toBe(false)
+  rateLimits = [{ kind: 'seven_day', percentUsed: 41 }]
+  await endTurn($)
+  expect(JSON.parse(m.files[`${DIR}/limits.json`] ?? '{}').limits).toEqual(rateLimits)
+})
+
 test('COLINDO=off: off, and a click says why it stays off', async ($, on) => {
   const m = machine(on, {}, { HOME: '/home/u', COLINDO: 'off' })
   await start($)

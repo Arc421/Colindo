@@ -70,6 +70,11 @@ function doctor({ data, report, cwd = process.cwd(), hooks = __dirname } = {}) {
   if (git) say("ok", `git ${git} (guard before a push)`);
   else say("missing", "git not found: there is nothing for the push guard to check", "install it from https://git-scm.com, then restart Claude Code");
 
+  const n = spawnSync(process.execPath, [path.join(hooks, "night.js"), "facts"], { cwd, encoding: "utf8", timeout: 15000, windowsHide: true }), pc = /^Computer: (.*)$/m.exec(n.stdout || "");
+  if (!pc) say("problem", "night mode does not answer", "update or reinstall the plugin, then report it on GitHub", (n.stderr || "").split("\n").find((l) => /Error/.test(l)));
+  else if (process.platform === "linux" && process.env.CLAUDE_CODE_REMOTE !== "true" && !version("systemd-inhibit --version") && !fs.existsSync("/usr/bin/systemd-inhibit")) say("missing", "systemd-inhibit (night mode cannot keep this computer awake)", "turn sleep off in the system settings before a night");
+  else say("ok", `night mode ready (${pc[1]})`);
+
   const pw = version("playwright-cli --version");
   if (pw) say("ok", `playwright-cli ${pw} (web page tests)`);
   else say("missing", "playwright-cli (optional, web page tests)", "npm install -g @playwright/cli@latest, or ignore this line if you do not test web pages");

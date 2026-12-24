@@ -1,6 +1,7 @@
 // config.js: Colindo's settings and per-session counters, shared by the hooks, the skills and the band.
 //   <claude config dir>/colindo/config.json          { level, language, setup, browserTests, brain: { kind, name, how } }
 //   <claude config dir>/colindo/taste/<profile>.md    visual taste, one file per profile (skill colindo:taste)
+//   <claude config dir>/colindo/nights/<id>.json     night mode, one file per session (hooks/night.js); limits.json: the usage the band last saw
 //   <claude config dir>/colindo/sessions/<id>.log    one line per event: "a" = sub-agent started, "s N" = N tokens kept out, "l X" = level announced, "h" = advice given on a heavy agent
 // CLI: node config.js show | level <off|low|medium|full|strict> | language <name|auto> | setup done|later | browser-tests <on|off> | brain (JSON on stdin) | no-brain | create-brain <folder> | taste | uninstall [--yes] [plugin data folder]
 const fs = require("fs"), path = require("path"), os = require("os");
@@ -65,9 +66,8 @@ function stats(session) {
   return s;
 }
 function purge() {
-  const d = path.join(dir(), "sessions");
-  if (!fs.existsSync(d)) return;
-  for (const f of fs.readdirSync(d)) if (fs.statSync(path.join(d, f)).mtimeMs < Date.now() - DAYS * 864e5) fs.rmSync(path.join(d, f), { force: true });
+  for (const d of ["sessions", "nights"].map((s) => path.join(dir(), s)).filter((d) => fs.existsSync(d)))
+    for (const f of fs.readdirSync(d)) if (fs.statSync(path.join(d, f)).mtimeMs < Date.now() - DAYS * 864e5) fs.rmSync(path.join(d, f), { force: true, recursive: true });
 }
 
 function linkBrain(b) {
@@ -162,8 +162,8 @@ function uninstall(data, yes, backups) {
   const tree = (what, p) => { const s = look(p); if (s?.isDirectory()) for (const n of list(p)) tree(what, path.join(p, n)); else add(what, p, s); };
 
   const mine = list(dir());
-  for (const f of mine) if ((f === "models-seen.json" || (/^config\.json(\.\d+\.tmp)?$/.test(f) && !broken))) add("settings", path.join(dir(), f), look(path.join(dir(), f)));
-  for (const [sub, what, match] of [["sessions", "session counters", /\.log$/], ["taste", "taste profiles", /\.md$/]]) {
+  for (const f of mine) if ((f === "models-seen.json" || f === "limits.json" || (/^config\.json(\.\d+\.tmp)?$/.test(f) && !broken))) add("settings", path.join(dir(), f), look(path.join(dir(), f)));
+  for (const [sub, what, match] of [["sessions", "session counters", /\.log$/], ["nights", "nights", /\.json(\.awake|\.\d+\.tmp)?$/], ["taste", "taste profiles", /\.md$/]]) {
     if (!mine.includes(sub) || (broken && sub === "taste")) continue;
     for (const f of list(path.join(dir(), sub))) if (match.test(f)) add(what, path.join(dir(), sub, f), look(path.join(dir(), sub, f)));
   }
@@ -222,7 +222,7 @@ function test() { // node config.js --test
   process.env.CLAUDE_CONFIG_DIR = u; delete process.env.CLAUDE_PLUGIN_DATA;
   const put = (p, c = "x") => (fs.mkdirSync(path.dirname(p), { recursive: true }), fs.writeFileSync(p, c), p);
   const mine = createBrain(path.join(dir(), "taste", "my brain")), note1 = put(path.join(mine, "note.md"));
-  const gone = [put(path.join(dir(), "taste", "a.md")), put(log("s")), put(path.join(data, "outputs", "s", "o.txt")), put(path.join(data, "models-audited.txt"))];
+  const gone = [put(path.join(dir(), "nights", "s.json")), put(path.join(dir(), "limits.json")), put(path.join(dir(), "taste", "a.md")), put(log("s")), put(path.join(data, "outputs", "s", "o.txt")), put(path.join(data, "models-audited.txt"))];
   const stays = [note1, put(path.join(outside, "precious.txt")), put(path.join(data, "runs", "report.md"))];
   fs.symlinkSync(outside, path.join(data, "outputs", "link"), "junction"); // a junction needs no rights on Windows
   assert.deepStrictEqual(brainFolders({ how: `Notes in ${mine}. Read index.md first.` }), [mine], "brain linked by hand");

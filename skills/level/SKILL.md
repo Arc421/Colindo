@@ -13,7 +13,7 @@ Asked: `$ARGUMENTS`
 | `off` | nothing |
 | `low` | sub-agents: advice when one loads everything, delegation reminder on big requests; and the guard before a `git push` |
 | `medium` | low, plus memory after compaction, large outputs kept out of context, the linked brain |
-| `full` | medium, plus the method: ask-me, checked goal, try / check / fix loop, web page tests, taste, docs, independent critic |
+| `full` | medium, plus the method: ask-me, checked goal, try / check / fix loop, web page tests, taste, docs, independent critic, night mode when the user leaves |
 | `strict` | full, plus agents that cost too much are refused before they start, those of other plugins included: they need a model and an effort. For people who want every token watched |
 
 The commands (`/colindo:ask-me`, `/colindo:audit`…) work at every level when the user types them.

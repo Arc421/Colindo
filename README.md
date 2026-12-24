@@ -4,7 +4,7 @@
 
 **Claude does the work. Colindo makes sure it is done, checked, and not forgotten.**
 
-A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.5.71` · [MIT](LICENSE) · tested on Linux, Windows and macOS · [colindo.arc421.fr](https://colindo.arc421.fr)
+A plugin for Claude Code. *Control, review and memory for agents.* `beta 1.6.0` · [MIT](LICENSE) · tested on Linux, Windows and macOS · [colindo.arc421.fr](https://colindo.arc421.fr)
 
 ## In short
 
@@ -14,7 +14,8 @@ You ask Claude for something. With Colindo at level `full`, it:
 - **checks its own work** before saying "done", and has it judged by an independent critic who never saw its reasoning;
 - **remembers** your decisions when a long conversation gets summarised;
 - **stops before a leak**: a password or a huge file about to go to GitHub, and you are asked first;
-- **spends less**, by sending the right small agent instead of one that loads everything.
+- **spends less**, by sending the right small agent instead of one that loads everything;
+- **works while you sleep**, and has every task proved by an agent that did not do it.
 
 You write as usual. There is no command to learn.
 
@@ -33,7 +34,7 @@ The first time you ask for some work, Colindo shows one card: how much do you wa
 
 Something wrong? `/colindo:doctor` says what, and how to fix it. Changed your mind? `/colindo:uninstall` lists what it stored, and removes it on your yes.
 
-## Three things to try, at level `full`
+## Four things to try, at level `full`
 
 ```text
 Make me a landing page for my bakery
@@ -52,6 +53,11 @@ Push this to GitHub
 ```
 If a password is hiding in there, you hear about it before GitHub does.
 
+```text
+Finish the whole app tonight, I am going to bed
+```
+It asks everything first, and shows you each task with what will prove it. You say yes, and leave. Then it works alone, one line per task, keeps the computer awake, and refuses to stop halfway. What cannot be undone, it does only if you ticked it. A task counts as done when a fresh agent has proved it. In the morning: what is finished, what is not, and how to try it. It needs auto mode and the charger. Night mode is new: start with a short one.
+
 ## Choose how much it does
 
 | `/colindo:level` | What runs on its own |
@@ -59,7 +65,7 @@ If a password is hiding in there, you hear about it before GitHub does.
 | `off` | nothing |
 | `low` | advice on heavy agents, a reminder to split big requests, and the guard before a push |
 | `medium` | low, plus memory after a summary, long outputs kept aside, and your notes |
-| `full` | medium, plus the method: questions, checks, page tests, your taste, up-to-date docs, critic |
+| `full` | medium, plus the method: questions, checks, page tests, your taste, up-to-date docs, critic, night mode when you leave |
 | `strict` | full, and agents that cost too much are refused, other plugins' too |
 
 The level holds for every session on your machine. Where your version of Claude Code supports it, a line above the prompt shows it, and one click changes it.
@@ -83,7 +89,7 @@ Same model, same right answers, on one account with many connectors: with few, t
 
 **No telemetry, no dependency, readable code.** Plain Node and Python, each hook with its own self-check. What it reads, keeps and sends is in [PRIVACY.md](PRIVACY.md). Read it: long outputs are kept for at least 7 days, on your machine only, secrets included if there were any.
 
-**It is honest about its limits.** The method is an instruction, and Claude can stray from it; the guard, the memory and the output storage are code. The guard is a safety net, not a guarantee. [How it works, and what it misses](docs/how-it-works.md).
+**It is honest about its limits.** The method is an instruction, and Claude can stray from it; the guard, the memory, the output storage and the locks of night mode are code. The guard is a safety net, not a guarantee. [How it works, and what it misses](docs/how-it-works.md).
 
 <details>
 <summary>All the commands, if you want to force one</summary>
@@ -91,6 +97,7 @@ Same model, same right answers, on one account with many connectors: with few, t
 | Command | What it does |
 |---|---|
 | `/colindo:ask-me my idea` | questions you until no choice is left open, then starts |
+| `/colindo:night my project` | asks everything, then works alone until it is done and checked |
 | `/colindo:better-prompt opus my rough idea` | a clear prompt for the latest model, from Anthropic's own guide |
 | `/colindo:test my page` | uses the page like a visitor and returns the proof |
 | `/colindo:taste` | learns what you like, from your notes, your sites and reference images |

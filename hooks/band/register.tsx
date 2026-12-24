@@ -46,11 +46,18 @@ async function readStats($: EngineInterface, dir: string) {
   }
 }
 
+// Only a mod is told how much of the plan is used; night mode (hooks/night.js) needs it to keep the share the user wants.
+async function keepLimits($: EngineInterface, dir: string) {
+  const { rateLimits } = await $.session.usage()
+  if (rateLimits.length) await $.fs.write(`${dir}/limits.json`, JSON.stringify({ at: Date.now(), limits: rateLimits }))
+}
+
 // Undefined when a file could not be read: the band keeps the last known state.
 async function refresh($: EngineInterface): Promise<Band | undefined> {
   try {
     const dir = await colindoDir($)
     const now = { level: await readLevel($, dir), ...(await readStats($, dir)) }
+    await keepLimits($, dir).catch(() => undefined)
     await update($, band, () => now)
     return now
   } catch {
