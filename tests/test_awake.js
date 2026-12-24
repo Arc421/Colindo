@@ -7,7 +7,7 @@ const awake = require("../hooks/awake.js");
 const out = (exe, ...args) => execFileSync(exe, args, { encoding: "utf8", timeout: 30000, windowsHide: true });
 const SEEN = {
   darwin: (holder) => out("pmset", "-g", "assertions").includes(`pid ${holder}(caffeinate)`),
-  win32: () => /powershell\.exe/i.test(out("powercfg", "/requests").split("SYSTEM:")[1].split("AWAYMODE:")[0]),
+  win32: () => /powershell\.exe/i.test(out("powercfg.exe", "/requests").split("SYSTEM:")[1].split("AWAYMODE:")[0]),
   linux: () => /Colindo/.test(out("systemd-inhibit", "--list", "--no-pager")),
 };
 const sleep = (ms) => new Promise((d) => setTimeout(d, ms));

@@ -24,7 +24,7 @@ exports.play=({prompt,steps,agent=()=>"ok",allow=[],seconds=150,level="full"})=>
     if(j.stream){r.setHeader("content-type","text/event-stream");for(const[t,d]of ev)r.write(`event: ${t}\ndata: ${JSON.stringify({type:t,...d})}\n\n`);r.end();}
     else{r.setHeader("content-type","application/json");r.end(JSON.stringify({id,type:"message",role:"assistant",model:j.model,content:[tool?{...block,input:out.input}:{type:"text",text:out}],stop_reason:tool?"tool_use":"end_turn",usage:u}));}
   })}).listen(0,"127.0.0.1",function(){
-    const env={PATH:process.env.PATH,HOME:config,CLAUDE_CONFIG_DIR:config,ANTHROPIC_BASE_URL:"http://127.0.0.1:"+this.address().port,ANTHROPIC_API_KEY:"sk-ant-fake",CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:"1"};
+    const env={PATH:process.env.PATH,PATHEXT:process.env.PATHEXT,SystemRoot:process.env.SystemRoot,HOME:config,CLAUDE_CONFIG_DIR:config,ANTHROPIC_BASE_URL:"http://127.0.0.1:"+this.address().port,ANTHROPIC_API_KEY:"sk-ant-fake",CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:"1"};
     const p=spawn("claude",["-p",prompt,"--plugin-dir",plugin,"--model","claude-opus-5-6",...(allow.length?["--allowedTools",...allow]:[])],{cwd:work,env,stdio:["ignore","pipe","pipe"]});
     let out="";p.stdout.on("data",d=>out+=d);p.stderr.on("data",d=>out+=d);const t=setTimeout(()=>p.kill(),seconds*1000);process.on("exit",()=>p.kill());
     p.on("error",e=>{console.log("skipped: the claude command is not here ("+e.code+")");process.exit();});

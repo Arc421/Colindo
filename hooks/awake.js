@@ -64,8 +64,9 @@ function readLinux(root = "/sys/class/power_supply") {
   return { plugged, battery: bat ? +bat.capacity : null, laptop: bats.length > 0, standby: false };
 }
 
-const PS_POWER = "Add-Type -AssemblyName System.Windows.Forms; $p = [System.Windows.Forms.SystemInformation]::PowerStatus; " +
-  '"$($p.PowerLineStatus)|$($p.BatteryChargeStatus)|$([int]($p.BatteryLifePercent * 100))"; powercfg /a';
+// PATHEXT missing: PowerShell takes ".CPL" alone, opens powercfg.cpl (the Power Options window) and catches no output from an .exe.
+const PS_POWER = "$env:PATHEXT = '.COM;.EXE;.BAT;.CMD'; Add-Type -AssemblyName System.Windows.Forms; $p = [System.Windows.Forms.SystemInformation]::PowerStatus; " +
+  '"$($p.PowerLineStatus)|$($p.BatteryChargeStatus)|$([int]($p.BatteryLifePercent * 100))"; powercfg.exe /a';
 
 function status(platform = process.platform, exec = run) {
   try {
@@ -350,6 +351,8 @@ async function test() { // node awake.js --test : nothing here sleeps, shuts dow
   write(active); assert.deepStrictEqual(readState(state, null), active);
 
   // Power status
+  for (const x of PS_POWER.match(/powercfg\S*/g)) assert.strictEqual(x, "powercfg.exe");
+  if (process.platform === "win32") { const kept = process.env.PATHEXT; delete process.env.PATHEXT; try { assert.notStrictEqual(status().standby, null, "read, not a window opened"); } finally { process.env.PATHEXT = kept; } }
   const batt = "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=123)\t73%; discharging; 4:10 remaining present: true\n";
   assert.deepStrictEqual(parseMac(batt), { plugged: false, battery: 73, laptop: true, standby: false });
   assert.deepStrictEqual(parseMac("Now drawing from 'AC Power'\n"), { plugged: true, battery: null, laptop: false, standby: false });
