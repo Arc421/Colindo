@@ -43,7 +43,7 @@ Something wrong? `/colindo:doctor` says what, and how to fix it. Changed your mi
 
 On the work just done, or on any project, even one made long before Colindo. A fresh agent, who knows the goal and not how the work was made, uses it and tries to break it. Work of the day: what is wrong gets fixed, then checked again. Older work: you get the list, and nothing is touched without your yes.
 
-It ends with a receipt, a page you can keep, print or send to a client. It says what was tried and how, what was not and why, and it carries a list Claude cannot write: the programs that really ran, noted by Colindo as they went by. Nobody chooses its title either: nothing seen running, and it says "Done, says Claude". Big work gets its receipt without asking.
+It ends with a receipt, a page you can keep, print or send to a client. It says what was tried and how, what was not and why, and it carries a list that Claude does not write: the programs that really ran, noted by Colindo as they went by. Nobody chooses its title either: nothing seen running, and it says "Done, says Claude". Big work gets its receipt without asking.
 
 ## Night mode
 
