@@ -106,7 +106,7 @@ function statement(s, cwd, ps, depth, since) {
   if (/^(ssh|scp|sftp|lftp|ftp|ncftpput|rclone)$/.test(p)) return p === "scp" && !args[args.length - 1].includes(":") ? "" : p === "rclone" && !/^(copy|sync|move|delete|purge)/.test(sub) ? "" : has(/^(-V|--version)$/) ? "" : "deploy";
   if (p === "rsync") return /^[^/\\]{2,}:/.test(args[args.length - 1] || "") ? "deploy" : "";
   if (/^(curl|wget|http|https|xh|invoke-webrequest|invoke-restmethod|iwr|irm)$/.test(p)) {
-    const line = a.join(" "), url = args.find((x) => /^https?:|^[\w-]+(\.[\w-]+)+/.test(x)) || "";
+    const line = a.join(" "), url = args.find((x) => /^[a-z][a-z\d+.-]*:\/\/|^[\w-]+(\.[\w-]+)+/i.test(x)) || "";
     if (args.some((x) => LOCAL.test(x))) return "";
     if (/(^|\s)(-X\s?|--request[ =]|--method[ =]|-Method\s)?DELETE(\s|$)/.test(line)) return "delete";
     if (has(/^(-G|--get)$/)) return "";
@@ -167,7 +167,7 @@ function name(n) {
   return rest.some((x) => /^(pull|pr|issue|release)$/.test(x)) ? (rest.includes("release") ? "deploy" : "push") : rest.some((x) => /^(order|payment|refund|payout|subscription)$/.test(x)) ? "pay" : rest.some((x) => /^(comment|post|tweet|message|reply|invite|invitation)$/.test(x)) ? "message" : "";
 }
 // Only the files of a site, or a deployment. An order, a mail or a domain that is "written" is not that.
-const online = (op) => { const w = split(op), has = (l) => w.some((x) => words(l).test(x)); return (has("deploy|deployment") || (has("file|files") && has("upload|write"))) && !has("delete|remove|mail|email|message|messages|order|orders|billing|payment|domain|domains|dns|database|db"); };
+const online = (op) => { const w = split(op), has = (l) => w.some((x) => words(l).test(x)); return (has("deploy|deployment") || (has("file|files") && has("upload|write"))) && !has("delete|remove|mail|email|message|messages|order|orders|billing|payment|domain|domains|dns|database|databases|db"); };
 const RUNS = /^(execute|exec|run|invoke|call|proxy|batch|multi|request|action)$/;
 function connector(tool, input, cwd, since) {
   const n = tool.split("__").pop(), kind = name(n), i = input && typeof input === "object" ? input : {};
@@ -225,7 +225,7 @@ function test() { // node risky.js --test
   const CASES = { push: ["git push", "git -C /x push", "cd a && git push -u origin night/x", "bash -c 'git push'", "timeout 60 git push", "sudo -u x git push", "/usr/bin/git push", "git.exe push", "gh pr create --fill", "gh api repos/a/b/issues -f title=x", "echo $(git push)"],
     merge: ["gh pr merge 3", "gh api -X PUT repos/a/b/pulls/3/merge"],
     deploy: ["npm publish", "gh release create v1", "npx vercel --prod", "npx --yes vercel --prod", "npx -y wrangler deploy", "pnpm dlx vercel --prod", "gcloud app deploy", "aws s3 sync dist s3://b", "lerna publish", "npm run deploy", "npm run deploy:prod", "make deploy", "scp a host:b", "rsync -a dist/ me@host:/www", "docker push a/b", "ssh me@host ls", "terraform apply", "twine upload dist/*", "surge dist"],
-    message: ["curl -F file=@x.png -F channels=#general https://slack.com/api/chat", "curl -X POST -F document=@a.pdf https://api.telegram.org/bot1/sendDocument", "mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
+    message: ["curl --url smtps://smtp.x.io:465 --mail-from a@b.c --mail-rcpt d@e.f -T mail.txt", "curl -F file=@x.png -F channels=#general https://slack.com/api/chat", "curl -X POST -F document=@a.pdf https://api.telegram.org/bot1/sendDocument", "mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
     delete: ["git push -f", "git push --force-with-lease origin x", "git push origin --delete main", "git push origin :main", "git push origin +main", "gh repo delete a/b --yes", "gh api -X DELETE repos/a/b", "rm -rf .git", "rm -rf *", "rm -rf ./*", "git clean -fdx", "git branch -D main", "git stash clear", "docker compose down -v", "supabase db reset", "mv ~/Documents /tmp/x",
       "rm -rf ~/Documents", "rm -rf ../other", "rm -rf .", "rm -rf \"$DIR\"", "sudo rm /etc/hosts", "curl -X DELETE https://x.io/1", "aws s3 rm --recursive s3://b", "psql -c 'drop table users'", "npx prisma migrate reset --force", "find / -name x -delete", "cd / && rm -rf a", "rm -rf /tmp", "xargs rm -f /etc/a"],
     "": ["npm run test:release", "make release-notes", "curl -G -d q=1 https://x.io", "git branch -D night/try", "git reset --hard HEAD", "git clean -fd", "mv a.js b.js", "docker compose down", "rm -rf dist/*", "git commit -m \"ready to git push\"", "git stash push", "git log --oneline", "cat <<'EOF' > n.md\ngit push\nEOF", "echo 'then git push'", "vercel dev", "npm run build", "npm install release-it", "npm test", "rsync -a a/ b/", "rm -rf dist node_modules", "rm -rf /tmp/x", `rm -f ${home}/none.txt 2>/dev/null`, "git rm old.js", "npm rm left-pad",
