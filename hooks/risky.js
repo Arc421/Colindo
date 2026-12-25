@@ -44,6 +44,13 @@ function loose(full, cwd, since, kinds = /^(\?\?|!!) /) {
       .filter((f) => !f.split("/").some((x) => MADE.test(x)) && born(path.join(root, f)) < since);
   } catch (_) { return null; }
 }
+// Changes of the user, never committed, in files not touched since the night began.
+function pending(paths, cwd, since) {
+  try {
+    const root = quietly(cwd, "rev-parse", "--show-toplevel").trim();
+    return quietly(cwd, "status", "--porcelain", "-uno", "-z", "--", ...(paths.length ? paths : [root])).split("\0").some((l) => { try { return fs.statSync(path.join(root, l.slice(3))).mtimeMs < since; } catch (_) { return false; } });
+  } catch (_) { return false; }
+}
 const glob = (g) => new RegExp("^" + g.replace(/[.+^${}()|\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".") + "$");
 
 const WRAPS = { sudo: /^-[ugCDhpRrT]$/, doas: /^-[uC]$/, timeout: /^-[ks]$/, env: /^-[uCS]$/, nice: /^-n$/, ionice: /^-[cn]$/, stdbuf: /^-[ioe]$/, xargs: /^-[adEILnPs]$/, watch: /^-n$/, time: /^$/, nohup: /^$/, exec: /^$/, command: /^$/, builtin: /^$/, start: /^$/,
@@ -92,6 +99,8 @@ function statement(s, cwd, ps, depth, since) {
     const v = a[i], r = a.slice(i + 1), flag = (l) => r.some((x) => new RegExp(`^(${l})$`).test(x));
     if (v === "push") return flag("--force.*|--mirror|--prune|--delete|-[a-zA-Z]*[fd][a-zA-Z]*") || r.some((x) => /^[+:]./.test(x)) ? "delete" : "push"; // rewriting or removing a remote branch is not adding to it
     if (/^(send-pack|send-email)$/.test(v) || (/^(subtree|lfs|ftp)$/.test(v) && r[0] === "push")) return "push";
+    const files = r.filter((x) => !x.startsWith("-") && fs.existsSync(path.resolve(cwd || "/", x)));
+    if (cwd && ((v === "reset" && flag("--hard")) || (/^(checkout|switch)$/.test(v) && (files.length || flag("--force|-f|--discard-changes"))) || (v === "restore" && (!flag("--staged|-S") || flag("--worktree|-W")))) && pending(files, cwd, since)) return "delete"; // work from before the night, in no commit
     if (v === "clean" && flag("--force|-[a-zA-Z]*f[a-zA-Z]*") && !flag("-[a-zA-Z]*n[a-zA-Z]*") && (!cwd || a.slice(0, i).includes("-C") || (loose(cwd, cwd, since, /^\?\? /) || []).length)) return "delete"; // a file from before the night that git does not hold
     if ((v === "clean" && flag("-[a-zA-Z]*[xX][a-zA-Z]*")) || (v === "stash" && /^(drop|clear)$/.test(r[0])) || (v === "reflog" && /^(expire|delete)$/.test(r[0])) || /^filter-(branch|repo)$/.test(v) || (v === "gc" && flag("--prune=(now|all)")) || (v === "update-ref" && flag("-d"))) return "delete";
     return v === "branch" && flag("-[a-z]*[dD][a-z]*|--delete") && r.some((x) => !x.startsWith("-") && !x.startsWith("night/")) ? "delete" : "";
@@ -191,18 +200,21 @@ function shell(text, cwd, ps, since = Infinity, depth = 0) {
 // ---------- connectors ----------
 
 const VERBS = [["pay", "pay|refund|charge|purchase|buy|checkout|transfer|payout|order|subscribe|invest|trade|withdraw"], ["delete", "delete|trash|purge|destroy|destructive|drop|remove|erase|wipe|clear"],
-  ["message", "send|reply|forward|post|comment|tweet|invite|respond|message|dm|notify|email|share|call"], ["deploy", "publish|unpublish|deploy|release|provision"], ["merge", "merge"], ["push", "push"]];
+  ["message", "send|reply|forward|post|comment|tweet|invite|respond|message|dm|notify|email|share|call"], ["deploy", "publish|unpublish|deploy|release|provision|schedule"], ["merge", "merge"], ["push", "push"]];
 const READS = /^(get|list|read|search|find|fetch|view|estimate|preview|query|describe|show|check|count|download|export|inspect|validate|lookup|resolve|status|help)$/;
 const split = (n) => n.replace(/([a-z\d])([A-Z])/g, "$1_$2").toLowerCase().split(/[^a-z\d]+/).filter(Boolean);
 function name(n) {
-  const w = split(n), at = w.findIndex((x) => READS.test(x) || /^(create|update|add|edit|save|write|set|make|new|draft)$/.test(x) || VERBS.some(([, l]) => words(l).test(x)));
+  const w = split(n), at = w.findIndex((x) => READS.test(x) || /^(create|update|add|edit|save|write|set|make|new|draft|upload|submit)$/.test(x) || VERBS.some(([, l]) => words(l).test(x)));
   if (at < 0) return "";
-  const v = w[at], rest = w.slice(at + 1);
+  const v = w[at], rest = w.slice(at + 1), all = w.filter((_, i) => i !== at).map((x) => x.replace(/s$/, "")); // billing_orders_create: what it creates can come first
+  if (v === "remove" && rest.includes("background")) return ""; // of a picture
+  if (all.includes("campaign") || all.includes("dns")) return all.includes("draft") ? "" : all.includes("dns") ? "deploy" : "pay"; // reading was let through above
+  if (/^(upload|start)$/.test(v) && all.some((x) => /^(video|reel|short|story|site|website)$/.test(x))) return "deploy";
   if (READS.test(v)) return ""; // the first verb decides: get_message reads, send_email_to_list sends
   const kind = VERBS.find(([, l]) => words(l).test(v));
   if (kind) return kind[0] === "message" && /^(message|email|comment|call)$/.test(v) && rest.some((x) => /^(get|list|search|read|fetch|find|count)$/.test(x)) ? "" : kind[0];
   if (rest.includes("draft") || rest.includes("drafts") || v === "draft") return "";
-  return rest.some((x) => /^(pull|pr|issue|release)$/.test(x)) ? (rest.includes("release") ? "deploy" : "push") : rest.some((x) => /^(order|payment|refund|payout|subscription)$/.test(x)) ? "pay" : rest.some((x) => /^(comment|post|tweet|message|reply|invite|invitation)$/.test(x)) ? "message" : "";
+  return all.some((x) => /^(pull|pr|issue|release|launch)$/.test(x)) ? (all.some((x) => /^(release|launch)$/.test(x)) ? "deploy" : "push") : all.some((x) => /^(order|payment|refund|payout|subscription)$/.test(x)) ? "pay" : rest.some((x) => /^(comment|post|tweet|message|reply|invite|invitation)$/.test(x)) ? "message" : "";
 }
 // Only the files of a site, or a deployment. An order, a mail or a domain that is "written" is not that.
 const online = (op) => { const w = split(op), has = (l) => w.some((x) => words(l).test(x)); return (has("deploy|deployment") || (has("file|files") && has("upload|write"))) && !has("delete|remove|mail|email|message|messages|order|orders|billing|payment|domain|domains|dns|database|databases|db"); };
@@ -230,7 +242,7 @@ function connector(tool, input, cwd, since) {
     if (typeof v === "object") return Object.entries(v).forEach(([key, x]) => walk(x, key));
     if (typeof v !== "string") return;
     if (/^method$/i.test(k) && /^(post|put|patch|delete)$/i.test(v)) found = refused(/delete/i.test(v) ? "delete" : "message");
-    else if (/^[\w.:/-]{4,80}$/.test(v) && /[_.:/-]|[a-z][A-Z]/.test(v) && !/^https?:/.test(v)) found = refused(name(v));
+    else if (/^[\w.:/-]{4,80}$/.test(v) && /[_.:/-]|[a-z][A-Z]/.test(v) && !/^https?:/.test(v)) found = refused(name(v) || (online(v) && /hosting|site|www|ftp|deploy/i.test(v) ? "deploy" : ""));
   };
   walk(input);
   return found;
@@ -273,12 +285,13 @@ function test() { // node risky.js --test
   for (const [k, l] of Object.entries(CASES)) for (const c of l) assert.strictEqual(kind(c), k, c);
   assert.strictEqual(risky("PowerShell", { command: "Remove-Item -Recurse dist" }, home), ""); assert.strictEqual(risky("PowerShell", { command: "Remove-Item -Recurse -Force $env:USERPROFILE/x" }, home), "delete");
   for (const [n, k] of Object.entries({ mcp__Gmail__send_message: "message", mcp__Gmail__send_draft: "message", mcp__Gmail__create_draft: "", mcp__Gmail__delete_draft: "delete", mcp__x__send_email_to_list: "message", mcp__s__slack_post_status: "message", mcp__X__search_threads: "", mcp__x__deleteRepo: "delete", mcp__pay__refund_order: "pay",
-    mcp__g__create_pull_request: "push", mcp__g__create_issue: "push", mcp__g__add_issue_comment: "push", mcp__s__create_order: "pay", mcp__h__publish_website: "deploy", mcp__d__get_message: "", mcp__d__list_comments: "", mcp__f__read_file: "", mcp__f__write_file: "", mcp__c__create_event: "", mcp__h__execute_destructive: "delete" })) assert.strictEqual(risky(n, {}), k, n);
+    mcp__g__create_pull_request: "push", mcp__g__create_issue: "push", mcp__g__add_issue_comment: "push", mcp__s__create_order: "pay", mcp__h__publish_website: "deploy", mcp__d__get_message: "", mcp__ph__schedule_launch: "deploy", mcp__ph__update_launch: "deploy", mcp__ph__get_launch: "", mcp__y__upload_video: "deploy", mcp__g__upload_file: "", mcp__a__image_remove_background: "", mcp__p__ads_submit_campaign: "pay", mcp__p__ads_get_campaign: "", mcp__h__dns_records_update: "deploy", mcp__g__create_label: "", mcp__d__list_comments: "", mcp__f__read_file: "", mcp__f__write_file: "", mcp__c__create_event: "", mcp__h__execute_destructive: "delete" })) assert.strictEqual(risky(n, {}), k, n);
   assert.strictEqual(risky("mcp__s__place_order", {}), "pay"); assert.strictEqual(risky("mcp__c__COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "GMAIL_SEND_EMAIL" }] }), "message"); assert.strictEqual(risky("mcp__c__COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "GMAIL_FETCH_EMAILS" }] }), "");
   for (const [n, i, k] of [["mcp__h__execute-destructive", { operation: "hosting_files_start-upload", params: { path: "a" } }, "deploy"], ["mcp__h__execute-destructive", { operation: "billing_orders_write" }, "delete"], ["mcp__h__execute-destructive", { operation: "mail_messages_write" }, "delete"], ["mcp__h__execute-destructive", { operation: "domains_publish_purchase" }, "delete"], ["mcp__h__execute-destructive", { operation: "hosting_websites_delete", params: { path: "upload" } }, "delete"], ["mcp__h__execute-destructive", { operation: "hosting_shell_run", params: { command: "ls" } }, "delete"],
     ["mcp__h__multi-execute-destructive", { calls: [{ operation: "hosting_files_write" }, { operation: "hosting_files_delete" }] }, "delete"], ["mcp__github__create_or_update_file", { owner: "a", repo: "b", branch: "main" }, "push"], ["mcp__github__get_file_contents", { owner: "a", repo: "b" }, ""], ["mcp__Desktop_Commander__start_process", { command: "git push origin main" }, "push"], ["mcp__Desktop_Commander__start_process", { command: "rm -rf ~/Documents" }, "delete"],
     ["mcp__Desktop_Commander__start_process", { command: "npm test" }, ""], ["mcp__supabase__execute_sql", { query: "drop table users" }, "delete"], ["mcp__supabase__execute_sql", { query: "select 1" }, ""], ["mcp__x__search_docs", { query: "drop table" }, ""], ["mcp__fs__write_file", { path: "a", content: "git push" }, ""]]) assert.strictEqual(risky(n, i, home), k, n + JSON.stringify(i));
-  assert.strictEqual(risky("mcp__h__execute-write", { operation: "domains_purchase_new" }), "pay"); assert.strictEqual(risky("mcp__h__http_request", { method: "POST", url: "https://x.io" }), "message");
+  for (const [op, k] of [["domains_purchase_new", "pay"], ["billing_orders_create", "pay"], ["hosting_files_start-upload", "deploy"], ["hosting_files_write", "deploy"], ["hosting_databases_list", ""], ["drive_files_upload", ""]]) assert.strictEqual(risky("mcp__h__execute-write", { operation: op }), k, op);
+  assert.strictEqual(risky("mcp__c__COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "YOUTUBE_UPLOAD_VIDEO" }] }), "deploy"); assert.strictEqual(risky("mcp__h__http_request", { method: "POST", url: "https://x.io" }), "message");
   for (const [c, k] of [["Invoke-RestMethod -Method Delete -Uri https://x.io/1", "delete"], ["Invoke-RestMethod -method post -Uri https://x.io -body x", "message"], ["Get-ChildItem ~/Documents | Remove-Item -Recurse -Force", "delete"], ["Start-Process npm -ArgumentList 'publish'", "deploy"], ["Get-ChildItem dist | Remove-Item -Recurse", ""], ["Clear-RecycleBin -Force", "delete"], ["Get-Content a.txt | Select-String drop", ""]]) assert.strictEqual(risky("PowerShell", { command: c }, home), k, c);
   for (const [c, ok, k] of [["npm publish && rm -rf ~/Documents", ["deploy"], "delete"], ["vercel --prod\ngh repo delete a/b --yes", ["deploy"], "delete"], ["gh pr create --fill && npm publish", ["push"], "deploy"], ["bash -c 'npm publish; git push -f'", ["deploy"], "delete"],
     ["rsync -a --delete dist/ me@host:/w", ["delete"], "deploy"], ["rsync -a --delete dist/ me@host:/w", ["deploy"], "delete"], ["rsync -a --delete dist/ me@host:/w", ["deploy", "delete"], ""], ["npm publish && vercel --prod", ["deploy"], ""]]) assert.strictEqual(risky("Bash", { command: c }, home, Infinity, ok), k, c);
@@ -294,6 +307,10 @@ function test() { // node risky.js --test
       ["cp /dev/null .env", "delete"], ["cp src/a.js src/b.js", ""], ["mv src/a.js .env", "delete"], ["sqlite3 data.db 'drop table users'", "delete"], ["sqlite3 new.txt 'drop table users'", ""], ["node x.js > out.json", ""], ["echo hi > new.txt", ""], ["echo 'a > data.db'", ""], ["node src/a.js 2>&1 > /dev/null", ""], ["node -e 'a => b'", ""]]) assert.strictEqual(k(c), r, c);
     for (const c of ["Clear-Content .env", "Set-Content .env x", "'x' | Out-File .env", "Get-ChildItem *.db | Remove-Item", "Get-ChildItem -Path . -Recurse | Remove-Item -Force"]) assert.strictEqual(risky("PowerShell", { command: c }, t, since), "delete", c);
     for (const c of ["Set-Content new.txt x", "Clear-Content src/a.js", "Add-Content .env x", "'x' | Out-File .env -Append", "Get-Content .env"]) assert.strictEqual(risky("PowerShell", { command: c }, t, since), "", c);
+    for (const c of ["git reset --hard", "git checkout -- .", "git restore ."]) assert.strictEqual(k(c), "", c);
+    fs.writeFileSync(path.join(t, "src/a.js"), "y"); assert.strictEqual(k("git reset --hard"), "", "written tonight");
+    fs.utimesSync(path.join(t, "src/a.js"), 1, 1); for (const c of ["git reset --hard", "git checkout -- .", "git checkout -- src/a.js", "git restore .", "git restore src/a.js", "git checkout -f main"]) assert.strictEqual(k(c), "delete", c);
+    for (const c of ["git checkout -b x", "git restore --staged .", "git checkout -- .gitignore", "git reset", "git stash"]) assert.strictEqual(k(c), "", c);
     fs.rmSync(path.join(t, "data.db")); assert.strictEqual(k("git clean -fd"), ""); // only tonight's files are left to clean
     assert.deepStrictEqual(branches("git push", t), ["night/shop"]); assert.deepStrictEqual(branches("git push -u origin HEAD:main", t), ["main"]); assert.deepStrictEqual(branches("git push origin night/shop", t), ["night/shop"]); assert(branches("git push --all origin", t).includes("?"));
   } finally { fs.rmSync(t, { recursive: true, force: true, maxRetries: 5 }); }
