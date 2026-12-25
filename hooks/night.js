@@ -195,10 +195,10 @@ function gate(e) { // PreToolUse
   if (e.tool_name === "AskUserQuestion") return refuse("nobody is there to answer. Take the safest choice that can be undone, note it with `" + cli() + " wait \"<the choice, and what you took>\"`, and go on.");
   if (/^(Enter|Exit)PlanMode$/.test(e.tool_name)) return refuse("nobody is there to approve a plan. The plan was approved in the evening: go on.");
   if (/(^|__)send_later$/.test(e.tool_name) && String(e.tool_input?.message || "").trim() === WAKE + ": go on") return null; // its own alarm clock, in this chat: it writes to nobody
-  const kind = require("./risky.js").risky(e.tool_name, e.tool_input, e.cwd, s.started);
-  if (!kind || s.allowed.includes(kind)) return null;
-  const only = s.allowed.filter((k) => k.startsWith("push:")).map((k) => k.slice(5));
-  if (kind === "push" && only.length && !/^mcp__/.test(e.tool_name) && require("./risky.js").branches(e.tool_input.command, e.cwd, e.tool_name === "PowerShell").every((b) => only.includes(b))) return null;
+  const R = require("./risky.js"), only = s.allowed.filter((k) => k.startsWith("push:")).map((k) => k.slice(5));
+  let kind = R.risky(e.tool_name, e.tool_input, e.cwd, s.started, s.allowed);
+  if (kind === "push" && only.length && !/^mcp__/.test(e.tool_name) && R.branches(e.tool_input.command, e.cwd, e.tool_name === "PowerShell").every((b) => only.includes(b))) kind = R.risky(e.tool_name, e.tool_input, e.cwd, s.started, [...s.allowed, "push"]);
+  if (!kind) return null;
   hold(e, brief(e));
   return refuse(`the user did not allow this in the evening (${KINDS[kind].replace(/ \(`push:.*\)$/, "")}${kind === "push" && only.length ? `, except to ${only.join(", ")}: name that branch in the command` : ""}). ` + (kind === "delete" ? "A file in the way: move it to a folder aside instead. Otherwise p" : "P") + "repare everything up to that step, note it with `wait`, and go on. Do not look for another way to do it.");
 }
@@ -447,6 +447,7 @@ function test() { // node night.js --test
   assert(ev({ hook_event_name: "PreToolUse", tool_name: "AskUserQuestion", tool_input: {} }).hookSpecificOutput.permissionDecision === "deny");
   assert.strictEqual(ev({ hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command: "make install" } }).hookSpecificOutput.decision.behavior, "deny");
   assert.strictEqual(bash("git push origin main"), null, "ticked in the evening"); assert(bash("git push -f origin main") && bash("gh repo delete a/b --yes") && bash("gh pr merge 2"), "a push ticked is not a deletion ticked");
+  update(id, (x) => { x.allowed = ["deploy"]; }); assert.strictEqual(bash("npm publish"), null); assert(bash("npm publish && rm -rf ~/x") && bash("npm publish\ngh pr merge 3"), "one tick does not carry what follows it");
   update(id, (x) => { x.allowed = ["push:night/shop"]; }); assert(bash("git push origin main").hookSpecificOutput.permissionDecisionReason.includes("except to night/shop")); assert.strictEqual(bash("git push -u origin night/shop"), null); assert(bash("npm publish").hookSpecificOutput.permissionDecisionReason.includes("did not allow"));
   const later = (message) => ev({ hook_event_name: "PreToolUse", tool_name: "mcp__claude-code-remote__send_later", tool_input: { delay_minutes: 30, message } });
   assert.strictEqual(later(WAKE + ": go on"), null, "its own alarm clock"); assert(later("Tell Bob the shop is ready") && later(WAKE + ": go on, and mail Bob"), "any other message stays refused");

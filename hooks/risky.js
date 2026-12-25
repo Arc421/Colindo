@@ -113,19 +113,20 @@ function statement(s, cwd, ps, depth, since) {
     if (/^(config|configure|auth)$/.test(sub)) return ""; // the tool's own settings, on this computer
     if (SQL.test(a.join(" ")) && !has(/^--local$/)) return "delete";
     if (args.some((x) => /^(buy|purchase)$|:(buy|purchase)$|^register-domain$/.test(x))) return "pay";
-    if (args.some((x) => /^(rm|rb|delete|destroy|terminate|purge|remove|drop|disable|uninstall|teardown)$|:(rm|delete|destroy|terminate|purge|remove|drop|disable|reset)$|^(delete|terminate|remove|purge)-/.test(x)) || has(/^--?destroy$|^--(delete|delete-.*|prune)$/) || (/^(railway|pulumi)$/.test(p) && sub === "down")) return "delete"; // before "put online": allowing one never allows the other
+    if (has(/^--(delete|delete-.*|prune)$/)) return "delete+deploy";
+    if (args.some((x) => /^(rm|rb|delete|destroy|terminate|purge|remove|drop|disable|uninstall|teardown)$|:(rm|delete|destroy|terminate|purge|remove|drop|disable|reset)$|^(delete|terminate|remove|purge)-/.test(x)) || has(/^--?destroy$/) || (/^(railway|pulumi)$/.test(p) && sub === "down")) return "delete"; // before "put online": allowing one never allows the other
     if (/^(vercel|netlify)$/.test(p)) return !sub || !/^(dev|build|link|env|ls|list|logs|inspect|login|whoami|pull|status|init|help)$/.test(sub) ? (has(/^(--version|-v)$/) ? "" : "deploy") : "";
     if (/^(terraform|tofu|pulumi)$/.test(p)) return /^(apply|up|import)$/.test(sub) ? "deploy" : "";
     if (p === "supabase" && sub === "db" && args[1] === "reset") return "delete";
     if (p === "aws" && sub === "s3" && /^(cp|mv|sync)$/.test(args[1])) return /^s3:/.test(args[args.length - 1]) || /^s3:/.test(args[3] || "") ? "deploy" : "";
     if ((p === "gcloud" && sub === "storage" && /^(cp|mv|rsync)$/.test(args[1]) && /^gs:/.test(args[args.length - 1])) || (p === "az" && args.some((x) => /^upload/.test(x)))) return "deploy";
-    if (p === "gsutil" && args.includes("rsync") && has(/^-[a-zA-Z]*d/)) return "delete";
+    if (p === "gsutil" && args.includes("rsync") && has(/^-[a-zA-Z]*d/)) return "delete+deploy";
     if (p === "gsutil") return /^(cp|mv|rsync)$/.test(sub) && /^gs:/.test(args[args.length - 1]) ? "deploy" : "";
     return args.some((x) => /^(deploy|publish|up|gh-deploy|submit|release|promote|apply|create|update|install|upgrade|rollback|push|scale|set|secret|migrate)$|:(deploy|publish|release|rollback|promote|set)$|^(put|create|update|publish|run|start|stop|send)-/.test(x)) || /^(surge|gh-pages|ansible-playbook|kamal|cap)$/.test(p) ? "deploy" : "";
   }
-  if ((p === "ssh" && [...args.slice(1), ...s.doc].some((x) => /\s-delete\b|(^|[\s;&|(/])(rm|rmdir|unlink|shred|truncate|dropdb|mkfs)(\s|$)/.test(x) || SQL.test(x))) || (p === "rclone" && /^(sync|delete|purge)/.test(sub)) || (p === "lftp" && /--delete|\b(rm|mrm|rmdir)\s/.test([...a, ...s.doc].join(" ")))) return "delete"; // rclone sync removes there what is not here
+  if ((p === "ssh" && [...args.slice(1), ...s.doc].some((x) => /\s-delete\b|(^|[\s;&|(/])(rm|rmdir|unlink|shred|truncate|dropdb|mkfs)(\s|$)/.test(x) || SQL.test(x))) || (p === "rclone" && /^(sync|delete|purge)/.test(sub)) || (p === "lftp" && /--delete|\b(rm|mrm|rmdir)\s/.test([...a, ...s.doc].join(" ")))) return "delete+deploy"; // rclone sync removes there what is not here
   if (/^(ssh|scp|sftp|lftp|ftp|ncftpput|rclone)$/.test(p)) return p === "scp" && !args[args.length - 1].includes(":") ? "" : p === "rclone" && !/^(copy|sync|move)/.test(sub) ? "" : has(/^(-V|--version)$/) ? "" : "deploy";
-  if (p === "rsync" && has(/^--(del|delete.*|remove-source-files)$/) && /^[^/\\]{2,}:/.test(args[args.length - 1] || "")) return "delete";
+  if (p === "rsync" && has(/^--(del|delete.*|remove-source-files)$/) && /^[^/\\]{2,}:/.test(args[args.length - 1] || "")) return "delete+deploy";
   if (p === "rsync") return /^[^/\\]{2,}:/.test(args[args.length - 1] || "") ? "deploy" : "";
   if (/^(curl|wget|http|https|xh|invoke-webrequest|invoke-restmethod|iwr|irm)$/.test(p)) {
     const line = a.join(" "), url = args.find((x) => /^[a-z][a-z\d+.-]*:\/\/|^[\w-]+(\.[\w-]+)+|^\$/i.test(x)) || "";
@@ -137,12 +138,12 @@ function statement(s, cwd, ps, depth, since) {
   if (/^(sendmail|mail|mailx|mutt|msmtp|swaks|send-mailmessage)$/.test(p)) return "message";
   if (/^(psql|mysql|mariadb|mongosh?|sqlcmd|redis-cli|sqlite3|duckdb)$/.test(p)) return (SQL.test([...a, ...s.doc, s.piped || ""].join(" ")) || (/^mongo/.test(p) && /\.(drop|remove)\(/.test([...a, ...s.doc].join(" ")))) && !(/^(sqlite3|duckdb)$/.test(p) && args[0] && !loses(args[0], cwd, since)) ? "delete" : "";
   if (p === "prisma") return (sub === "migrate" && /^(reset|deploy)$/.test(args[1])) || (sub === "db" && has(/^--(force-reset|accept-data-loss)$/)) ? "delete" : "";
-  if (/^(dropdb|mkfs(\..*)?|dd|diskpart|format|wipefs|shred)$/.test(p)) return p === "dd" && !has(/^of=\/dev\/(?!null)/) ? "" : p === "shred" && !args.some((t) => loses(t, cwd, since)) ? "" : "delete";
   if (/^(rm|unlink|shred)$/.test(p) && !args.length && s.w.some((x) => program(x) === "xargs")) return "delete"; // the list comes from elsewhere
   if (/^(rm|rmdir|rd|del|erase|remove-item|ri|trash|unlink)$/.test(p)) return a.filter((t) => !/^-|^\/[a-z]$/i.test(t) && !/^(SilentlyContinue|Stop)$/.test(t)).some((t) => loses(t, cwd, since)) ? "delete" : "";
   const away = (t) => { const f = path.resolve(cwd || "/", t.replace(/^~/, os.homedir())); return f !== cwd && ![cwd, ...TMP].some((d) => d && inside(f, d)); };
   const toTemp = (t) => { const f = path.resolve(cwd || "/", t || "."); return !!cwd && !TMP.some((d) => inside(cwd, d)) && TMP.some((d) => f === d || inside(f, d)); }; // the temporary folder is emptied one day
   const over = (t) => { try { return fs.statSync(path.resolve(cwd || "/", t)).isFile() && loses(t, cwd, since); } catch (_) { return false; } }; // an existing file about to be overwritten
+  if (/^(dropdb|mkfs(\..*)?|dd|diskpart|format|wipefs|shred)$/.test(p)) return p === "dd" && !has(/^of=\/dev\/(?!null)/) && !a.some((x) => /^of=/.test(x) && over(x.slice(3))) ? "" : p === "shred" && !args.some((t) => loses(t, cwd, since)) ? "" : "delete";
   if (p === "truncate" || (/^(cp|copy|copy-item|tee)$/.test(p) && !has(/^(-a|--append)$/))) return (p === "truncate" || p === "tee" ? args : args.slice(-1)).some(over) ? "delete" : "";
   if (/^(mv|move|move-item)$/.test(p)) return args[args.length - 1] === "/dev/null" || args.slice(0, -1).some(away) || (toTemp(args[args.length - 1]) && args.slice(0, -1).some((t) => loses(t, cwd, since))) || args.slice(-1).some(over) ? "delete" : ""; // taking the user's own files away
   if (p === "find") { const i = a.findIndex((x) => /^-(delete|exec|execdir|ok)$/.test(x)); if (i < 0 || !(a[i] === "-delete" || /^(rm|unlink|shred)$/.test(program(a[i + 1])))) return "";
@@ -157,18 +158,20 @@ function statement(s, cwd, ps, depth, since) {
   return "";
 }
 
+let ticked = []; // what the user allowed: skipped, so that `vercel --prod && rm -rf ~/x` is judged on both
+const refused = (kinds) => kinds.split("+").find((k) => k && !ticked.includes(k)) || "";
 function shell(text, cwd, ps, since = Infinity, depth = 0) {
   if (depth > 4) return "";
   let here = cwd;
   for (const [, n, v] of String(text).matchAll(/(?:^|[\s;&(])\$?(\w+)\s*=\s*["']?([^\s"';&]+)/g)) if (LOCAL.test(v)) text = String(text).split("${" + n + "}").join(v).replace(new RegExp(`\\$${n}\\b(?!\\s*=)`, "g"), () => v); // BASE=http://localhost:3000; curl "$BASE/x" stays on this computer
   // `> file` empties it first; the command reader drops redirections, so they are read here, texts between quotes apart.
-  for (const m of String(text).replace(/"[^"]*\s[^"]*"|'[^']*\s[^']*'/g, " Q ").matchAll(/(?:^|[^>&\d=-])>\|?\s*["']?([^\s"'>&|;()]+)/g))
-    if (!/^(\/dev\/|nul$|\$null$)/i.test(m[1])) { try { if (cwd && fs.statSync(path.resolve(cwd, m[1])).isFile() && loses(m[1], cwd, since)) return "delete"; } catch (_) { /* a new file */ } }
+  for (const m of String(text).replace(/"[^"]*\s[^"]*"|'[^']*\s[^']*'/g, " Q ").matchAll(/(?:^|[^>=-])>\|?\s*["']?([^\s"'>&|;()]+)/g))
+    if (!/^(\/dev\/|nul$|\$null$)/i.test(m[1])) { try { if (cwd && fs.statSync(path.resolve(cwd, m[1])).isFile() && loses(m[1], cwd, since) && refused("delete")) return "delete"; } catch (_) { /* a new file */ } }
   for (const s of statements(String(text), ps)) {
     const w = unwrap(s.w);
     if (/\|/.test(text)) s.piped = String(text); // echo 'drop table x' | psql
     if (/^(cd|pushd|set-location|sl)$/.test(w[0]) && w[1] && !/^[-$%]/.test(w[1])) { const to = path.resolve(here || "/", w[1].replace(/^~/, os.homedir())); here = [cwd, ...TMP].some((d) => d && (to === d || inside(to, d))) ? to : null; continue; } // out of the project: every deletion there counts
-    const kind = statement(s, here, ps, depth, since);
+    const kind = refused(statement(s, here, ps, depth, since));
     if (kind) return kind;
   }
   return "";
@@ -206,7 +209,7 @@ function connector(tool, input, cwd, since) {
   // A terminal or a database behind a connector: same rules as here.
   for (const [k, v] of Object.entries(i)) for (const t of [].concat(v)) if (typeof t === "string") {
     if (/^(command|cmd|commands|script|code|shell|input|shell_command)$/i.test(k)) { const r = shell(t, cwd, false, since) || shell(t, cwd, true, since); if (r) return r; }
-    if (/^(query|sql|statement|statements|code|command|input)$/i.test(k) && SQL.test(t)) return "delete";
+    if (/^(query|sql|statement|statements|code|command|input)$/i.test(k) && SQL.test(t) && refused("delete")) return "delete";
   }
   if (!split(n).some((w) => RUNS.test(w))) return "";
   // A tool that runs others: what it runs is named in its input.
@@ -215,8 +218,8 @@ function connector(tool, input, cwd, since) {
     if (found || v === null || v === undefined) return;
     if (typeof v === "object") return Object.entries(v).forEach(([key, x]) => walk(x, key));
     if (typeof v !== "string") return;
-    if (/^method$/i.test(k) && /^(post|put|patch|delete)$/i.test(v)) found = /delete/i.test(v) ? "delete" : "message";
-    else if (/^[\w.:/-]{4,80}$/.test(v) && /[_.:/-]|[a-z][A-Z]/.test(v) && !/^https?:/.test(v)) found = name(v);
+    if (/^method$/i.test(k) && /^(post|put|patch|delete)$/i.test(v)) found = refused(/delete/i.test(v) ? "delete" : "message");
+    else if (/^[\w.:/-]{4,80}$/.test(v) && /[_.:/-]|[a-z][A-Z]/.test(v) && !/^https?:/.test(v)) found = refused(name(v));
   };
   walk(input);
   return found;
@@ -237,9 +240,10 @@ function branches(command, cwd, ps) {
   return out;
 }
 
-// since: when the night started; what was made after it can be deleted.
-function risky(tool, input, cwd = process.cwd(), since = Infinity) {
-  if (/^mcp__/.test(tool)) return connector(tool, input, path.resolve(cwd), since);
+// since: when the night started; what was made after it can be deleted. allowed: the kinds the user ticked. Gives the first kind that is not.
+function risky(tool, input, cwd = process.cwd(), since = Infinity, allowed = []) {
+  ticked = allowed;
+  if (/^mcp__/.test(tool)) return refused(connector(tool, input, path.resolve(cwd), since));
   return shell((input && input.command) || "", path.resolve(cwd), tool === "PowerShell", since);
 }
 module.exports = { risky, branches };
@@ -264,6 +268,9 @@ function test() { // node risky.js --test
     ["mcp__h__multi-execute-destructive", { calls: [{ operation: "hosting_files_write" }, { operation: "hosting_files_delete" }] }, "delete"], ["mcp__github__create_or_update_file", { owner: "a", repo: "b", branch: "main" }, "push"], ["mcp__github__get_file_contents", { owner: "a", repo: "b" }, ""], ["mcp__Desktop_Commander__start_process", { command: "git push origin main" }, "push"], ["mcp__Desktop_Commander__start_process", { command: "rm -rf ~/Documents" }, "delete"],
     ["mcp__Desktop_Commander__start_process", { command: "npm test" }, ""], ["mcp__supabase__execute_sql", { query: "drop table users" }, "delete"], ["mcp__supabase__execute_sql", { query: "select 1" }, ""], ["mcp__x__search_docs", { query: "drop table" }, ""], ["mcp__fs__write_file", { path: "a", content: "git push" }, ""]]) assert.strictEqual(risky(n, i, home), k, n + JSON.stringify(i));
   assert.strictEqual(risky("mcp__h__execute-write", { operation: "domains_purchase_new" }), "pay"); assert.strictEqual(risky("mcp__h__http_request", { method: "POST", url: "https://x.io" }), "message");
+  for (const [c, ok, k] of [["npm publish && rm -rf ~/Documents", ["deploy"], "delete"], ["vercel --prod\ngh repo delete a/b --yes", ["deploy"], "delete"], ["gh pr create --fill && npm publish", ["push"], "deploy"], ["bash -c 'npm publish; git push -f'", ["deploy"], "delete"],
+    ["rsync -a --delete dist/ me@host:/w", ["delete"], "deploy"], ["rsync -a --delete dist/ me@host:/w", ["deploy"], "delete"], ["rsync -a --delete dist/ me@host:/w", ["deploy", "delete"], ""], ["npm publish && vercel --prod", ["deploy"], ""]]) assert.strictEqual(risky("Bash", { command: c }, home, Infinity, ok), k, c);
+  assert.strictEqual(risky("mcp__c__COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "GMAIL_SEND_EMAIL" }, { tool_slug: "GITHUB_MERGE_PULL" }] }, home, Infinity, ["message"]), "merge");
   // in a real project: what git holds and what tonight made can go, a .env cannot
   const t = fs.realpathSync(fs.mkdtempSync(path.join(os.homedir(), ".colindo-risky-"))), g = (...a) => execFileSync("git", ["-C", t, "-c", "user.name=a", "-c", "user.email=a@b.c", ...a], { stdio: "ignore" });
   try {
@@ -271,7 +278,7 @@ function test() { // node risky.js --test
     g("init", "-q", "-b", "night/shop"); g("add", "src", ".gitignore"); g("commit", "-qm", "x");
     const since = Date.now() + 100; while (Date.now() < since + 100); fs.writeFileSync(path.join(t, "new.txt"), "x");
     const k = (command) => risky("Bash", { command }, t, since), tmp = TMP[0].replace(/\\/g, "/");
-    for (const [c, r] of [["rm src/a.js", ""], ["rm -rf src", ""], ["rm .env", "delete"], ["rm data.db", "delete"], ["rm *.db", "delete"], ["rm new.txt", ""], ["git clean -fd", "delete"], ["git clean -nd", ""], [`mv .env "${tmp}/"`, "delete"], ["mv .env .env.off", ""], [`mv new.txt "${tmp}/"`, ""], ["rm -rf *", "delete"], ["rm -rf .git", "delete"], ["rm *.txt", ""], ["find . -name .env -delete", "delete"], ["find . -type f -delete", "delete"], ["find . -name '*.js' -delete", ""], ["git ls-files -o | xargs rm -f", "delete"], ["truncate -s 0 data.db", "delete"], ["> data.db", "delete"], ["echo a > data.db", "delete"], ["echo a >> data.db", ""],
+    for (const [c, r] of [["rm src/a.js", ""], ["rm -rf src", ""], ["rm .env", "delete"], ["rm data.db", "delete"], ["rm *.db", "delete"], ["rm new.txt", ""], ["git clean -fd", "delete"], ["git clean -nd", ""], [`mv .env "${tmp}/"`, "delete"], ["mv .env .env.off", ""], [`mv new.txt "${tmp}/"`, ""], ["rm -rf *", "delete"], ["rm -rf .git", "delete"], ["rm *.txt", ""], ["find . -name .env -delete", "delete"], ["find . -type f -delete", "delete"], ["find . -name '*.js' -delete", ""], ["git ls-files -o | xargs rm -f", "delete"], ["echo x &> .env", "delete"], ["echo x 1> .env", "delete"], ["dd if=/dev/zero of=.env", "delete"], ["truncate -s 0 data.db", "delete"], ["> data.db", "delete"], ["echo a > data.db", "delete"], ["echo a >> data.db", ""],
       ["cp /dev/null .env", "delete"], ["cp src/a.js src/b.js", ""], ["mv src/a.js .env", "delete"], ["sqlite3 data.db 'drop table users'", "delete"], ["sqlite3 new.txt 'drop table users'", ""], ["node x.js > out.json", ""], ["echo hi > new.txt", ""], ["echo 'a > data.db'", ""], ["node src/a.js 2>&1 > /dev/null", ""], ["node -e 'a => b'", ""]]) assert.strictEqual(k(c), r, c);
     fs.rmSync(path.join(t, "data.db")); assert.strictEqual(k("git clean -fd"), ""); // only tonight's files are left to clean
     assert.deepStrictEqual(branches("git push", t), ["night/shop"]); assert.deepStrictEqual(branches("git push -u origin HEAD:main", t), ["main"]); assert.deepStrictEqual(branches("git push origin night/shop", t), ["night/shop"]); assert(branches("git push --all origin", t).includes("?"));
