@@ -177,7 +177,7 @@ It started with a bill: on 15 December 2026, one user's sessions had started 152
 | `apt list --installed` | 23,433 characters | 6,419 |
 | An output under 16,000 characters | untouched | untouched |
 
-**Read this before quoting these figures.** Startup depends on your connectors: the author has many, the gap shrinks if you have few. These are tokens, not dollars, because a good part comes from the cache. And three runs on one question do not make a law. Raw data, method and limits: [benchmarks/2026-12-22.md](../benchmarks/2026-12-22.md).
+**Read this before quoting these figures.** Startup depends on your connectors: the author has many, the gap shrinks if you have few. They are the size of an agent's context at its end, not the sum of its requests, and tokens are not dollars, because a good part comes from the cache. And three runs on one question do not make a law. Raw data, method and limits: [benchmarks/2026-12-22.md](../benchmarks/2026-12-22.md).
 
 ## Limits
 

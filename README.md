@@ -106,7 +106,7 @@ The level holds for every session on your machine. Where your version of Claude 
 | Measured on 22 December 2026 | Without | With |
 |---|---|---|
 | Starting an agent | 87,385 tokens | 16,307 |
-| The same question, average of 3 runs | 114,477 tokens | 45,334 |
+| The same question, context at the end, average of 3 runs | 114,477 tokens | 45,334 |
 
 Same model, same right answers, on one account with many connectors: with few, the gap shrinks. [Method and limits](benchmarks/2026-12-22.md). Ask "what did Colindo save?" for your own figures.
 
