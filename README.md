@@ -58,7 +58,7 @@ Finish the whole app tonight, I am going to bed
 3. **After each task**, a fresh agent, who never saw how the work was done, tries to prove it wrong. No proof, not done.
 4. **In the morning**, you read what is finished, what is not, what waits for your yes, and how to try it.
 
-What cannot be undone (push, put online, send, delete, pay) waits for the morning, unless you ticked it before leaving. It knows the common commands, not all of them. [The locks, and what they miss](docs/how-it-works.md#night-mode).
+What cannot be undone (push, put online, send, delete, pay) waits for the morning, unless you ticked it before leaving. Claude is told so, and a lock refuses the commands it recognises. That lock is a net, not a wall: written another way, a command can get through. [The locks, and what they miss](docs/how-it-works.md#night-mode).
 
 **It comes from a real night.** In the night of 23 to 24 December 2026, Claude was left with a 3D house to improve. It worked 13 hours, the last ten without anyone. An export had failed without a word: it noticed, and fixed it. That was the same method, given by hand, before it became a mode of Colindo.
 

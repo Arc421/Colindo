@@ -91,7 +91,7 @@ What is code, and does not depend on Claude's good will:
 
 - Closing the lid, a power cut, a restart or a lost connection still stop the work. Open the same conversation again (`claude --continue`) and the plan comes back; say how long it has from now, since the time lost is not given back by itself. If the computer slept, the report says from when to when.
 - In a permission mode that asks (default, accept edits, plan, don't ask), what needs a yes would be refused all night: it asks you to switch before starting. It never switches by itself.
-- The list of irreversible actions is a net, not a wall. It knows the common commands, not all of them: a script that pushes or sends by itself gets through, and so does a click in a browser. Claude Code's own permissions stay in charge.
+- The list of irreversible actions is a net, not a wall. It knows the common commands, not all of them, nor every way to write one: a script that pushes or sends by itself gets through, and so does a click in a browser. Claude Code's own permissions stay in charge.
 - A verdict is an agent's: it runs the proof, but can miss what nobody thought of. Hence the card where you approve the proofs.
 - The part of the week to keep is only watched where Claude Code gives the figure (terminal and desktop app, recent versions), and only between tasks. Waiting for a usage limit to reset is Claude Code's own feature: three times at most.
 - Cloud chats: nothing to keep awake, and no usage figure.
