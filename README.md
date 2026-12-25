@@ -108,7 +108,7 @@ The level holds for every session on your machine. Where your version of Claude 
 | Starting an agent | 87,385 tokens | 16,307 |
 | The same question, context at the end, average of 3 runs | 114,477 tokens | 45,334 |
 
-Same model, same right answers, on one account with many connectors: with few, the gap shrinks. [Method and limits](benchmarks/2026-12-22.md). Ask "what did Colindo save?" for your own figures.
+Same model; the same right answers to the question; one account with many connectors: with few, the gap shrinks. [Method and limits](benchmarks/2026-12-22.md). Ask "what did Colindo save?" for your own figures.
 
 **It stays out of the way.** Below `strict`, it refuses nothing another plugin starts. One exception, at every level but `off`: a push must be a plain `git push`, so that it can be read before it leaves.
 
