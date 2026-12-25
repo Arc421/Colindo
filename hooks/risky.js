@@ -54,6 +54,7 @@ function unwrap(w) {
     if (/^\w+=/.test(w[0])) { w.shift(); continue; }
     const p = program(w[0]);
     if (/^(pnpm|yarn|npm|bun|uv|poetry|pipenv|bundle)$/.test(p) && /^(dlx|exec|x|run)$/.test(w[1]) && !(w[1] === "run" && /^(pnpm|yarn|npm|bun)$/.test(p))) w.splice(0, 2);
+    else if (/^(python[\d.]*|py)$/.test(p) && w[1] === "-m") w.splice(0, 2);
     else if (p in WRAPS) w.shift();
     else break;
     while (/^-/.test(w[0] || "")) w.splice(0, WRAPS[p] && WRAPS[p].test(w[0]) ? 2 : 1);
@@ -66,7 +67,7 @@ const SQL = /\b(drop\s+(table|database|schema|view|index|column|user|role|collec
 const words = (l) => new RegExp(`^(${l})$`);
 const GH = words("create|merge|close|delete|edit|comment|review|run|set|upload|fork|rename|archive|reopen|ready|sync|enable|disable|cancel|rerun|lock|transfer|pin");
 const CLOUD = words("aws|gcloud|az|gsutil|vercel|netlify|firebase|wrangler|fly|flyctl|railway|surge|eas|serverless|sls|sst|cdk|heroku|doctl|hostinger|terraform|tofu|pulumi|kubectl|helm|ansible-playbook|supabase|render|amplify|cap|kamal|gh-pages|dokku");
-const LOCAL = /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\]|[\w-]+\.(test|localhost|local))(?=[:/]|$)/i;
+const LOCAL = /^(https?:\/\/)?(localhost|127(\.\d+){1,3}|0\.0\.0\.0|\[::1\]|[\w-]+\.(test|localhost|local))(?=[:/]|$)/i;
 
 function statement(s, cwd, ps, depth, since) {
   const [p, ...a] = unwrap(s.w), args = a.filter((x) => !x.startsWith("-")), has = (r) => a.some((x) => r.test(x)), sub = args[0] || "";
@@ -91,7 +92,7 @@ function statement(s, cwd, ps, depth, since) {
   if (/^(npm|pnpm|yarn|bun|cargo|poetry|gem|vsce|ovsx|uv|lerna|nx|changeset|twine|docker|podman|flutter|dart|mvn|gradle|gradlew|rake|make|just|task|composer|deno)$/.test(p)) {
     if (/^(docker|podman)$/.test(p) && ((sub === "volume" && /^(rm|remove|prune)$/.test(args[1])) || (args.includes("down") && has(/^(-v|--volumes)$/)) || (args.includes("prune") && has(/^--volumes$/)))) return "delete";
     if (args.some((x) => !/^(test|build|check|lint|dev|preview|pre|verify)|notes|log/i.test(x) && /^(publish|unpublish|deploy|release|upload)([:_-].*)?$|[:_-](publish|deploy|release|prod)$/i.test(x)) && !/^(add|install|i|remove|rm|uninstall|build|test)$/.test(sub)) return "deploy";
-    return (/^(docker|podman|gem)$/.test(p) && sub === "push") || (p === "docker" && sub === "compose" && args[1] === "push") ? "deploy" : "";
+    return (/^(docker|podman|gem)$/.test(p) && sub === "push") || (p === "docker" && sub === "compose" && args[1] === "push") || (/^(docker|podman)$/.test(p) && has(/^--push$/)) ? "deploy" : "";
   }
   if (/^(npm-publish|semantic-release|np|release-it|goreleaser|capistrano)$/.test(p)) return "deploy";
   if (CLOUD.test(p)) {
@@ -108,11 +109,11 @@ function statement(s, cwd, ps, depth, since) {
   if (/^(ssh|scp|sftp|lftp|ftp|ncftpput|rclone)$/.test(p)) return p === "scp" && !args[args.length - 1].includes(":") ? "" : p === "rclone" && !/^(copy|sync|move)/.test(sub) ? "" : has(/^(-V|--version)$/) ? "" : "deploy";
   if (p === "rsync") return /^[^/\\]{2,}:/.test(args[args.length - 1] || "") ? "deploy" : "";
   if (/^(curl|wget|http|https|xh|invoke-webrequest|invoke-restmethod|iwr|irm)$/.test(p)) {
-    const line = a.join(" "), url = args.find((x) => /^[a-z][a-z\d+.-]*:\/\/|^[\w-]+(\.[\w-]+)+/i.test(x)) || "";
+    const line = a.join(" "), url = args.find((x) => /^[a-z][a-z\d+.-]*:\/\/|^[\w-]+(\.[\w-]+)+|^\$\{?\w*(hook|slack|discord|telegram)/i.test(x)) || "";
     if (args.some((x) => LOCAL.test(x))) return "";
     if (/(^|\s)(-X\s?|--request[ =]|--method[ =]|-Method\s)?DELETE(\s|$)/.test(line)) return "delete";
     if (has(/^(-G|--get)$/)) return "";
-    return url && (/(^|\s)(-X\s?|--request[ =]|--method[ =]|-Method\s)?(POST|PUT|PATCH)(\s|$)/i.test(line) || has(/^(-d|-F|-T|--data.*|--json|--form.*|--upload-file|--post-.*|-Body|-InFile)$/) || has(/^-[dF]./)) ? "message" : "";
+    return url && (/(^|\s)(-X\s?|--request[ =]|--method[ =]|-Method\s)?(POST|PUT|PATCH)(\s|$)/i.test(line) || has(/^(--data.*|--json|--form.*|--upload-file|--post-.*|-Body|-InFile)$/) || (p === "curl" && has(/^-[sSfkLivgN#]*[dFT]/))) ? "message" : "";
   }
   if (/^(sendmail|mail|mailx|mutt|msmtp|swaks|send-mailmessage)$/.test(p)) return "message";
   if (/^(psql|mysql|mariadb|mongosh?|sqlcmd|redis-cli|sqlite3|duckdb)$/.test(p)) return SQL.test(a.join(" ") + s.doc.join(" ")) && !(/^(sqlite3|duckdb)$/.test(p) && args[0] && !loses(args[0], cwd, since)) ? "delete" : "";
@@ -226,13 +227,13 @@ function test() { // node risky.js --test
   const assert = require("assert"), home = path.resolve("/home/u/work"), kind = (command) => risky("Bash", { command }, home);
   const CASES = { push: ["git push", "git -C /x push", "cd a && git push -u origin night/x", "bash -c 'git push'", "timeout 60 git push", "sudo -u x git push", "/usr/bin/git push", "git.exe push", "gh pr create --fill", "gh api repos/a/b/issues -f title=x", "echo $(git push)"],
     merge: ["gh pr merge 3", "gh api -X PUT repos/a/b/pulls/3/merge"],
-    deploy: ["npm publish", "gh release create v1", "npx vercel --prod", "npx --yes vercel --prod", "npx -y wrangler deploy", "pnpm dlx vercel --prod", "gcloud app deploy", "aws s3 sync dist s3://b", "lerna publish", "npm run deploy", "npm run deploy:prod", "make deploy", "scp a host:b", "rsync -a dist/ me@host:/www", "docker push a/b", "ssh me@host ls", "terraform apply", "twine upload dist/*", "surge dist"],
-    message: ["curl --url smtps://smtp.x.io:465 --mail-from a@b.c --mail-rcpt d@e.f -T mail.txt", "curl -F file=@x.png -F channels=#general https://slack.com/api/chat", "curl -X POST -F document=@a.pdf https://api.telegram.org/bot1/sendDocument", "mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
+    deploy: ["npm publish", "gh release create v1", "npx vercel --prod", "npx --yes vercel --prod", "npx -y wrangler deploy", "pnpm dlx vercel --prod", "gcloud app deploy", "aws s3 sync dist s3://b", "lerna publish", "npm run deploy", "npm run deploy:prod", "make deploy", "scp a host:b", "rsync -a dist/ me@host:/www", "docker push a/b", "ssh me@host ls", "terraform apply", "twine upload dist/*", "python -m twine upload dist/*", "docker buildx build --push -t a/b .", "surge dist"],
+    message: ["curl -sd a=1 https://hooks.slack.com/x", 'curl -X POST "$WEBHOOK_URL" -d x', "curl --url smtps://smtp.x.io:465 --mail-from a@b.c --mail-rcpt d@e.f -T mail.txt", "curl -F file=@x.png -F channels=#general https://slack.com/api/chat", "curl -X POST -F document=@a.pdf https://api.telegram.org/bot1/sendDocument", "mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
     pay: ["vercel domains buy shop.com"],
     delete: ["terraform destroy -auto-approve", "terraform apply -destroy", "vercel rm shop --yes", "vercel remove shop", "netlify sites:delete --force", "heroku apps:destroy -a shop", "firebase hosting:disable -f", "ssh me@host 'rm -rf /var/www'", "ssh me@host 'cd /srv && rm a'", "rclone purge x:y", "railway down", "git push -f", "git push --force-with-lease origin x", "git push origin --delete main", "git push origin :main", "git push origin +main", "gh repo delete a/b --yes", "gh api -X DELETE repos/a/b", "rm -rf .git", "rm -rf *", "rm -rf ./*", "git clean -fdx", "git branch -D main", "git stash clear", "docker compose down -v", "supabase db reset", "mv ~/Documents /tmp/x",
       "rm -rf ~/Documents", "rm -rf ../other", "rm -rf .", "rm -rf \"$DIR\"", "sudo rm /etc/hosts", "curl -X DELETE https://x.io/1", "aws s3 rm --recursive s3://b", "psql -c 'drop table users'", "npx prisma migrate reset --force", "find / -name x -delete", "cd / && rm -rf a", "rm -rf /tmp", "xargs rm -f /etc/a"],
     "": ["npm run test:release", "make release-notes", "curl -G -d q=1 https://x.io", "git branch -D night/try", "git reset --hard HEAD", "git clean -fd", "mv a.js b.js", "docker compose down", "rm -rf dist/*", "git commit -m \"ready to git push\"", "git stash push", "git log --oneline", "cat <<'EOF' > n.md\ngit push\nEOF", "echo 'then git push'", "vercel dev", "npm run build", "npm install release-it", "npm test", "rsync -a a/ b/", "rm -rf dist node_modules", "rm -rf /tmp/x", `rm -f ${home}/none.txt 2>/dev/null`, "git rm old.js", "npm rm left-pad",
-      "docker run --rm app", "gh pr view 3", "gh run list", "curl -s https://x.io/a.json", "curl -X POST http://localhost:3000/api -d '{}'", "rm -f *.log", "find . -name '*.pyc' -delete", "psql -c 'select dropped from t'", "psql -c 'select 1'", "scp host:a .", "node deploy.test.js", "cd sub && rm -rf dist", "npm publish --dry-run", "aws s3 ls", "docker compose up -d", "grep -rn 'npm publish' .", "wget https://x.io/f.zip"] };
+      "docker run --rm app", "gh pr view 3", "gh run list", "curl -s https://x.io/a.json", "curl -X POST http://localhost:3000/api -d '{}'", "curl -d a=1 http://127.0.0.1:5000/api", "curl -X DELETE http://127.0.0.1:8000/items/1", "curl -sSfLo a.zip https://x.io/a.zip", "wget -T 10 https://x.io/a.zip", "python -m http.server 8000", "docker buildx build -t a .", "rm -f *.log", "find . -name '*.pyc' -delete", "psql -c 'select dropped from t'", "psql -c 'select 1'", "scp host:a .", "node deploy.test.js", "cd sub && rm -rf dist", "npm publish --dry-run", "aws s3 ls", "docker compose up -d", "grep -rn 'npm publish' .", "wget https://x.io/f.zip"] };
   for (const [k, l] of Object.entries(CASES)) for (const c of l) assert.strictEqual(kind(c), k, c);
   assert.strictEqual(risky("PowerShell", { command: "Remove-Item -Recurse dist" }, home), ""); assert.strictEqual(risky("PowerShell", { command: "Remove-Item -Recurse -Force $env:USERPROFILE/x" }, home), "delete");
   for (const [n, k] of Object.entries({ mcp__Gmail__send_message: "message", mcp__Gmail__send_draft: "message", mcp__Gmail__create_draft: "", mcp__Gmail__delete_draft: "delete", mcp__x__send_email_to_list: "message", mcp__s__slack_post_status: "message", mcp__X__search_threads: "", mcp__x__deleteRepo: "delete", mcp__pay__refund_order: "pay",
