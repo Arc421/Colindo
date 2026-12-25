@@ -14,11 +14,11 @@ const file = () => path.join(dir(), "config.json");
 
 // The mark that some Windows editors add is removed. Unreadable: say which text, the parser's words mean nothing to a user.
 const json = (text, name) => { try { return JSON.parse(text.replace(/^\uFEFF/, "")); } catch (_) { throw new Error(`${name} is ${text.trim() ? "damaged (not valid JSON)" : "empty"}. Fix it or move it away, then try again`); } };
-const parse = () => json(fs.readFileSync(file(), "utf8"), file());
+const parse = () => { const c = json(fs.readFileSync(file(), "utf8"), file()); if (!c || typeof c !== "object" || Array.isArray(c)) throw new Error(`${file()} does not hold settings. Fix it or move it away, then try again`); return c; };
 const damaged = () => { try { if (fs.existsSync(file())) parse(); return false; } catch (_) { return true; } };
 
 function read() {
-  try { const c = parse(); return c && typeof c === "object" && !Array.isArray(c) ? c : {}; } catch (_) { return {}; }
+  try { return parse(); } catch (_) { return {}; }
 }
 
 function save(changes) {
@@ -238,7 +238,7 @@ function test() { // node config.js --test
   fs.writeFileSync(file(), "{broken"); put(path.join(dir(), "taste", "b.md")); uninstall(data, true); assert(fs.existsSync(file()) && fs.existsSync(path.join(dir(), "taste", "b.md")), "damaged settings: kept");
   put(path.join(u, "plugins", "data", "colindo-x", "models-audited.txt")); assert.strictEqual(dataDirs("${CLAUDE_PLUGIN_DATA}").length, 1, "found without the variable");
   process.env.CLAUDE_CONFIG_DIR = t;
-  fs.writeFileSync(file(), "{broken"); assert.throws(() => save({ level: "low" }), (e) => e.message.includes(file()) && /damaged/.test(e.message)); assert.strictEqual(fs.readFileSync(file(), "utf8"), "{broken"); assert.throws(() => json(" ", "x"), /x is empty/); assert.strictEqual(level(), "full");
+  fs.writeFileSync(file(), "{broken"); assert.throws(() => save({ level: "low" }), (e) => e.message.includes(file()) && /damaged/.test(e.message)); assert.strictEqual(fs.readFileSync(file(), "utf8"), "{broken"); assert.throws(() => json(" ", "x"), /x is empty/); fs.writeFileSync(file(), "[]"); assert.throws(() => save({ level: "low" }), /does not hold settings/); assert.strictEqual(fs.readFileSync(file(), "utf8"), "[]"); fs.writeFileSync(file(), "{broken"); assert.strictEqual(level(), "full");
   // what the skills read: one line for a change, the level really in force for "show"
   const run = (args, env) => require("child_process").execFileSync(process.execPath, [__filename, ...args], { encoding: "utf8", cwd: t, env: { ...process.env, CLAUDE_CONFIG_DIR: path.join(t, "cli"), CLAUDE_CODE_REMOTE: "", ...env } }).trim();
   let shown = JSON.parse(run(["show"])); assert(shown.level === "full" && !shown.levelChosen && shown.language.startsWith("auto"));
