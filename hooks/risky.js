@@ -110,7 +110,6 @@ function statement(s, cwd, ps, depth, since) {
     if (args.some((x) => LOCAL.test(x))) return "";
     if (/(^|\s)(-X\s?|--request[ =]|--method[ =]|-Method\s)?DELETE(\s|$)/.test(line)) return "delete";
     if (has(/^(-G|--get)$/)) return "";
-    if (url && (has(/^(-T|--upload-file|-InFile)$/) || a.some((x) => /^(-F|--form=)?[\w.-]+=@/.test(x)))) return "deploy"; // a file sent to a site
     return url && (/(^|\s)(-X\s?|--request[ =]|--method[ =]|-Method\s)?(POST|PUT|PATCH)(\s|$)/i.test(line) || has(/^(-d|-F|-T|--data.*|--json|--form.*|--upload-file|--post-.*|-Body|-InFile)$/) || has(/^-[dF]./)) ? "message" : "";
   }
   if (/^(sendmail|mail|mailx|mutt|msmtp|swaks|send-mailmessage)$/.test(p)) return "message";
@@ -167,13 +166,15 @@ function name(n) {
   if (rest.includes("draft") || rest.includes("drafts") || v === "draft") return "";
   return rest.some((x) => /^(pull|pr|issue|release)$/.test(x)) ? (rest.includes("release") ? "deploy" : "push") : rest.some((x) => /^(order|payment|refund|payout|subscription)$/.test(x)) ? "pay" : rest.some((x) => /^(comment|post|tweet|message|reply|invite|invitation)$/.test(x)) ? "message" : "";
 }
+// Only the files of a site, or a deployment. An order, a mail or a domain that is "written" is not that.
+const online = (op) => { const w = split(op), has = (l) => w.some((x) => words(l).test(x)); return (has("deploy|deployment") || (has("file|files") && has("upload|write"))) && !has("delete|remove|mail|email|message|messages|order|orders|billing|payment|domain|domains|dns|database|db"); };
 const RUNS = /^(execute|exec|run|invoke|call|proxy|batch|multi|request|action)$/;
 function connector(tool, input, cwd, since) {
   const n = tool.split("__").pop(), kind = name(n), i = input && typeof input === "object" ? input : {};
   // "execute-destructive" says how the tool runs, not what: the operation it is given does.
   if (kind === "delete" && split(n).includes("destructive") && split(n).some((w) => RUNS.test(w))) {
     const ops = (v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => (/^(operation|operations|calls|steps|requests|name|tool|action)$/i.test(k) || Array.isArray(v) ? ops(x) : [])) : []), l = ops(i);
-    return l.length && l.every((x) => split(x).some((w) => /^(upload|write|deploy|publish)$/.test(w)) && name(x) !== "delete") ? "deploy" : kind;
+    return l.length && l.every(online) ? "deploy" : kind;
   }
   if (kind) return kind;
   if (READS.test(split(n)[0] || "")) return "";
@@ -223,8 +224,8 @@ function test() { // node risky.js --test
   const assert = require("assert"), home = path.resolve("/home/u/work"), kind = (command) => risky("Bash", { command }, home);
   const CASES = { push: ["git push", "git -C /x push", "cd a && git push -u origin night/x", "bash -c 'git push'", "timeout 60 git push", "sudo -u x git push", "/usr/bin/git push", "git.exe push", "gh pr create --fill", "gh api repos/a/b/issues -f title=x", "echo $(git push)"],
     merge: ["gh pr merge 3", "gh api -X PUT repos/a/b/pulls/3/merge"],
-    deploy: ["curl -X POST -H 'Authorization: Bearer x' -F file=@a.png https://x.io/assets/1", "curl -T a.zip https://x.io/up", "npm publish", "gh release create v1", "npx vercel --prod", "npx --yes vercel --prod", "npx -y wrangler deploy", "pnpm dlx vercel --prod", "gcloud app deploy", "aws s3 sync dist s3://b", "lerna publish", "npm run deploy", "npm run deploy:prod", "make deploy", "scp a host:b", "rsync -a dist/ me@host:/www", "docker push a/b", "ssh me@host ls", "terraform apply", "twine upload dist/*", "surge dist"],
-    message: ["mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
+    deploy: ["npm publish", "gh release create v1", "npx vercel --prod", "npx --yes vercel --prod", "npx -y wrangler deploy", "pnpm dlx vercel --prod", "gcloud app deploy", "aws s3 sync dist s3://b", "lerna publish", "npm run deploy", "npm run deploy:prod", "make deploy", "scp a host:b", "rsync -a dist/ me@host:/www", "docker push a/b", "ssh me@host ls", "terraform apply", "twine upload dist/*", "surge dist"],
+    message: ["curl -F file=@x.png -F channels=#general https://slack.com/api/chat", "curl -X POST -F document=@a.pdf https://api.telegram.org/bot1/sendDocument", "mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
     delete: ["git push -f", "git push --force-with-lease origin x", "git push origin --delete main", "git push origin :main", "git push origin +main", "gh repo delete a/b --yes", "gh api -X DELETE repos/a/b", "rm -rf .git", "rm -rf *", "rm -rf ./*", "git clean -fdx", "git branch -D main", "git stash clear", "docker compose down -v", "supabase db reset", "mv ~/Documents /tmp/x",
       "rm -rf ~/Documents", "rm -rf ../other", "rm -rf .", "rm -rf \"$DIR\"", "sudo rm /etc/hosts", "curl -X DELETE https://x.io/1", "aws s3 rm --recursive s3://b", "psql -c 'drop table users'", "npx prisma migrate reset --force", "find / -name x -delete", "cd / && rm -rf a", "rm -rf /tmp", "xargs rm -f /etc/a"],
     "": ["npm run test:release", "make release-notes", "curl -G -d q=1 https://x.io", "git branch -D night/try", "git reset --hard HEAD", "git clean -fd", "mv a.js b.js", "docker compose down", "rm -rf dist/*", "git commit -m \"ready to git push\"", "git stash push", "git log --oneline", "cat <<'EOF' > n.md\ngit push\nEOF", "echo 'then git push'", "vercel dev", "npm run build", "npm install release-it", "npm test", "rsync -a a/ b/", "rm -rf dist node_modules", "rm -rf /tmp/x", `rm -f ${home}/none.txt 2>/dev/null`, "git rm old.js", "npm rm left-pad",
@@ -234,7 +235,7 @@ function test() { // node risky.js --test
   for (const [n, k] of Object.entries({ mcp__Gmail__send_message: "message", mcp__Gmail__send_draft: "message", mcp__Gmail__create_draft: "", mcp__Gmail__delete_draft: "delete", mcp__x__send_email_to_list: "message", mcp__s__slack_post_status: "message", mcp__X__search_threads: "", mcp__x__deleteRepo: "delete", mcp__pay__refund_order: "pay",
     mcp__g__create_pull_request: "push", mcp__g__create_issue: "push", mcp__g__add_issue_comment: "push", mcp__s__create_order: "pay", mcp__h__publish_website: "deploy", mcp__d__get_message: "", mcp__d__list_comments: "", mcp__f__read_file: "", mcp__f__write_file: "", mcp__c__create_event: "", mcp__h__execute_destructive: "delete" })) assert.strictEqual(risky(n, {}), k, n);
   assert.strictEqual(risky("mcp__s__place_order", {}), "pay"); assert.strictEqual(risky("mcp__c__COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "GMAIL_SEND_EMAIL" }] }), "message"); assert.strictEqual(risky("mcp__c__COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "GMAIL_FETCH_EMAILS" }] }), "");
-  for (const [n, i, k] of [["mcp__h__execute-destructive", { operation: "hosting_files_start-upload", params: { path: "a" } }, "deploy"], ["mcp__h__execute-destructive", { operation: "hosting_websites_delete", params: { path: "upload" } }, "delete"], ["mcp__h__execute-destructive", { operation: "hosting_shell_run", params: { command: "ls" } }, "delete"],
+  for (const [n, i, k] of [["mcp__h__execute-destructive", { operation: "hosting_files_start-upload", params: { path: "a" } }, "deploy"], ["mcp__h__execute-destructive", { operation: "billing_orders_write" }, "delete"], ["mcp__h__execute-destructive", { operation: "mail_messages_write" }, "delete"], ["mcp__h__execute-destructive", { operation: "domains_publish_purchase" }, "delete"], ["mcp__h__execute-destructive", { operation: "hosting_websites_delete", params: { path: "upload" } }, "delete"], ["mcp__h__execute-destructive", { operation: "hosting_shell_run", params: { command: "ls" } }, "delete"],
     ["mcp__h__multi-execute-destructive", { calls: [{ operation: "hosting_files_write" }, { operation: "hosting_files_delete" }] }, "delete"], ["mcp__github__create_or_update_file", { owner: "a", repo: "b", branch: "main" }, "push"], ["mcp__github__get_file_contents", { owner: "a", repo: "b" }, ""], ["mcp__Desktop_Commander__start_process", { command: "git push origin main" }, "push"], ["mcp__Desktop_Commander__start_process", { command: "rm -rf ~/Documents" }, "delete"],
     ["mcp__Desktop_Commander__start_process", { command: "npm test" }, ""], ["mcp__supabase__execute_sql", { query: "drop table users" }, "delete"], ["mcp__supabase__execute_sql", { query: "select 1" }, ""], ["mcp__x__search_docs", { query: "drop table" }, ""], ["mcp__fs__write_file", { path: "a", content: "git push" }, ""]]) assert.strictEqual(risky(n, i, home), k, n + JSON.stringify(i));
   assert.strictEqual(risky("mcp__h__execute-write", { operation: "domains_purchase_new" }), "pay"); assert.strictEqual(risky("mcp__h__http_request", { method: "POST", url: "https://x.io" }), "message");

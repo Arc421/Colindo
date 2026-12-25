@@ -15,7 +15,7 @@ You install it, and that is all. You ask Claude for something as usual, and it:
 - **gives you a [receipt](#is-it-really-finished)**: what was tried, what was not, what really ran;
 - **remembers** your decisions when a long conversation gets summarised;
 - **stops before a leak**: a password or a huge file about to go to GitHub, and you are asked first;
-- **spends less**, by sending the right small agent instead of one that loads everything;
+- **starts lighter**, by sending the right small agent instead of one that loads everything;
 - **works while you sleep**, and has every task proved by an agent that did not do it ([night mode](#night-mode)).
 
 There is no command to learn, and nothing to set.
