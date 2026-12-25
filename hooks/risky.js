@@ -208,9 +208,9 @@ function name(n) {
   if (at < 0) return "";
   const v = w[at], rest = w.slice(at + 1), all = w.filter((_, i) => i !== at).map((x) => x.replace(/s$/, "")); // billing_orders_create: what it creates can come first
   if (v === "remove" && rest.includes("background")) return ""; // of a picture
-  if (all.includes("campaign") || all.includes("dns")) return all.includes("draft") ? "" : all.includes("dns") ? "deploy" : "pay"; // reading was let through above
   if (/^(upload|start)$/.test(v) && all.some((x) => /^(video|reel|short|story|site|website)$/.test(x))) return "deploy";
   if (READS.test(v)) return ""; // the first verb decides: get_message reads, send_email_to_list sends
+  if (all.includes("campaign") || w.includes("dns")) return all.includes("draft") ? "" : w.includes("dns") ? "deploy" : "pay"; // reading was let through above
   const kind = VERBS.find(([, l]) => words(l).test(v));
   if (kind) return kind[0] === "message" && /^(message|email|comment|call)$/.test(v) && rest.some((x) => /^(get|list|search|read|fetch|find|count)$/.test(x)) ? "" : kind[0];
   if (rest.includes("draft") || rest.includes("drafts") || v === "draft") return "";
