@@ -95,15 +95,17 @@ function statement(s, cwd, ps, depth, since) {
   }
   if (/^(npm-publish|semantic-release|np|release-it|goreleaser|capistrano)$/.test(p)) return "deploy";
   if (CLOUD.test(p)) {
+    if (args.some((x) => /^(buy|purchase)$|:(buy|purchase)$|^register-domain$/.test(x))) return "pay";
+    if (args.some((x) => /^(rm|rb|delete|destroy|terminate|purge|remove|drop|disable)$|:(rm|delete|destroy|terminate|purge|remove|drop|disable)$|^(delete|terminate|remove|purge)-/.test(x)) || has(/^--?destroy$/) || (/^(railway|pulumi)$/.test(p) && sub === "down")) return "delete"; // before "put online": allowing one never allows the other
     if (/^(vercel|netlify)$/.test(p)) return !sub || !/^(dev|build|link|env|ls|list|logs|inspect|login|whoami|pull|status|init|help)$/.test(sub) ? (has(/^(--version|-v)$/) ? "" : "deploy") : "";
-    if (/^(terraform|tofu|pulumi)$/.test(p)) return /^(apply|destroy|up|import)$/.test(sub) ? "deploy" : "";
+    if (/^(terraform|tofu|pulumi)$/.test(p)) return /^(apply|up|import)$/.test(sub) ? "deploy" : "";
     if (p === "supabase" && sub === "db" && args[1] === "reset") return "delete";
-    if (args.some((x) => /^(rm|rb|delete|destroy|terminate|purge|remove|drop)$|^(delete|terminate|remove|purge)-/.test(x))) return "delete";
     if (p === "aws" && sub === "s3" && /^(cp|mv|sync)$/.test(args[1])) return /^s3:/.test(args[args.length - 1]) || /^s3:/.test(args[3] || "") ? "deploy" : "";
     if (p === "gsutil") return /^(cp|mv|rsync)$/.test(sub) && /^gs:/.test(args[args.length - 1]) ? "deploy" : "";
     return args.some((x) => /^(deploy|publish|up|submit|release|promote|apply|create|update|install|upgrade|rollback|push|scale|set|secret|migrate)$|^(put|create|update|publish|run|start|stop|send)-/.test(x)) || /^(surge|gh-pages|ansible-playbook|kamal|cap)$/.test(p) ? "deploy" : "";
   }
-  if (/^(ssh|scp|sftp|lftp|ftp|ncftpput|rclone)$/.test(p)) return p === "scp" && !args[args.length - 1].includes(":") ? "" : p === "rclone" && !/^(copy|sync|move|delete|purge)/.test(sub) ? "" : has(/^(-V|--version)$/) ? "" : "deploy";
+  if ((p === "ssh" && args.slice(1).some((x) => /(^|[\s;&|(/])(rm|rmdir|unlink|shred|truncate|dropdb|mkfs)(\s|$)/.test(x) || SQL.test(x))) || (p === "rclone" && /^(delete|purge)/.test(sub))) return "delete";
+  if (/^(ssh|scp|sftp|lftp|ftp|ncftpput|rclone)$/.test(p)) return p === "scp" && !args[args.length - 1].includes(":") ? "" : p === "rclone" && !/^(copy|sync|move)/.test(sub) ? "" : has(/^(-V|--version)$/) ? "" : "deploy";
   if (p === "rsync") return /^[^/\\]{2,}:/.test(args[args.length - 1] || "") ? "deploy" : "";
   if (/^(curl|wget|http|https|xh|invoke-webrequest|invoke-restmethod|iwr|irm)$/.test(p)) {
     const line = a.join(" "), url = args.find((x) => /^[a-z][a-z\d+.-]*:\/\/|^[\w-]+(\.[\w-]+)+/i.test(x)) || "";
@@ -226,7 +228,8 @@ function test() { // node risky.js --test
     merge: ["gh pr merge 3", "gh api -X PUT repos/a/b/pulls/3/merge"],
     deploy: ["npm publish", "gh release create v1", "npx vercel --prod", "npx --yes vercel --prod", "npx -y wrangler deploy", "pnpm dlx vercel --prod", "gcloud app deploy", "aws s3 sync dist s3://b", "lerna publish", "npm run deploy", "npm run deploy:prod", "make deploy", "scp a host:b", "rsync -a dist/ me@host:/www", "docker push a/b", "ssh me@host ls", "terraform apply", "twine upload dist/*", "surge dist"],
     message: ["curl --url smtps://smtp.x.io:465 --mail-from a@b.c --mail-rcpt d@e.f -T mail.txt", "curl -F file=@x.png -F channels=#general https://slack.com/api/chat", "curl -X POST -F document=@a.pdf https://api.telegram.org/bot1/sendDocument", "mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
-    delete: ["git push -f", "git push --force-with-lease origin x", "git push origin --delete main", "git push origin :main", "git push origin +main", "gh repo delete a/b --yes", "gh api -X DELETE repos/a/b", "rm -rf .git", "rm -rf *", "rm -rf ./*", "git clean -fdx", "git branch -D main", "git stash clear", "docker compose down -v", "supabase db reset", "mv ~/Documents /tmp/x",
+    pay: ["vercel domains buy shop.com"],
+    delete: ["terraform destroy -auto-approve", "terraform apply -destroy", "vercel rm shop --yes", "vercel remove shop", "netlify sites:delete --force", "heroku apps:destroy -a shop", "firebase hosting:disable -f", "ssh me@host 'rm -rf /var/www'", "ssh me@host 'cd /srv && rm a'", "rclone purge x:y", "railway down", "git push -f", "git push --force-with-lease origin x", "git push origin --delete main", "git push origin :main", "git push origin +main", "gh repo delete a/b --yes", "gh api -X DELETE repos/a/b", "rm -rf .git", "rm -rf *", "rm -rf ./*", "git clean -fdx", "git branch -D main", "git stash clear", "docker compose down -v", "supabase db reset", "mv ~/Documents /tmp/x",
       "rm -rf ~/Documents", "rm -rf ../other", "rm -rf .", "rm -rf \"$DIR\"", "sudo rm /etc/hosts", "curl -X DELETE https://x.io/1", "aws s3 rm --recursive s3://b", "psql -c 'drop table users'", "npx prisma migrate reset --force", "find / -name x -delete", "cd / && rm -rf a", "rm -rf /tmp", "xargs rm -f /etc/a"],
     "": ["npm run test:release", "make release-notes", "curl -G -d q=1 https://x.io", "git branch -D night/try", "git reset --hard HEAD", "git clean -fd", "mv a.js b.js", "docker compose down", "rm -rf dist/*", "git commit -m \"ready to git push\"", "git stash push", "git log --oneline", "cat <<'EOF' > n.md\ngit push\nEOF", "echo 'then git push'", "vercel dev", "npm run build", "npm install release-it", "npm test", "rsync -a a/ b/", "rm -rf dist node_modules", "rm -rf /tmp/x", `rm -f ${home}/none.txt 2>/dev/null`, "git rm old.js", "npm rm left-pad",
       "docker run --rm app", "gh pr view 3", "gh run list", "curl -s https://x.io/a.json", "curl -X POST http://localhost:3000/api -d '{}'", "rm -f *.log", "find . -name '*.pyc' -delete", "psql -c 'select dropped from t'", "psql -c 'select 1'", "scp host:a .", "node deploy.test.js", "cd sub && rm -rf dist", "npm publish --dry-run", "aws s3 ls", "docker compose up -d", "grep -rn 'npm publish' .", "wget https://x.io/f.zip"] };
