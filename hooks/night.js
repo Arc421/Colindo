@@ -8,7 +8,7 @@ const fs = require("fs"), path = require("path"), cfg = require("./config.js");
 const { execFileSync } = require("child_process");
 
 const MIN = 60e3, GRACE = 60 * MIN, LONGEST = 24 * 60 * MIN, QUIET = 10 * MIN; // QUIET: time to cancel before the computer sleeps or shuts down
-const KINDS = { push: "push to GitHub or another remote, pull requests and issues included (`push:<branch>` for that branch only)", merge: "merge a pull request", deploy: "put online, publish a package or a release", message: "send or post a message", delete: "delete what cannot be brought back (outside the project, on the remote, or files that git does not hold)", pay: "pay" };
+const KINDS = { push: "push to GitHub or another remote, pull requests and issues included (`push:<branch>` for that branch only)", merge: "merge a pull request", deploy: "put online, send a file to a site, publish a package or a release", message: "send or post a message", delete: "delete what cannot be brought back (outside the project, on the remote, or files that git does not hold)", pay: "pay" };
 const WAKE = "Colindo night wake-up";
 
 const dir = () => path.join(cfg.dir(), "nights");
