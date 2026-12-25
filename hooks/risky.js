@@ -6,7 +6,8 @@ const { statements } = require("./guard.js");
 
 const TMP = [os.tmpdir(), "/tmp", "/private/tmp", "/var/folders"].map((d) => path.resolve(d));
 const inside = (p, root) => { const r = path.relative(root, p); return !!r && !path.isAbsolute(r) && r.split(path.sep)[0] !== ".."; }; // strictly
-const program = (w) => (w || "").replace(/^.*[\\/]/, "").replace(/\.(exe|cmd|bat|ps1)$/i, "").toLowerCase();
+const PACKAGES = { "netlify-cli": "netlify", "firebase-tools": "firebase", "aws-cdk": "cdk", "eas-cli": "eas", awscli: "aws", "@railway/cli": "railway" }; // named otherwise than the command they bring
+const program = (w) => { const n = (w || "").toLowerCase().replace(/(.)@[^@\\/]*$/, "$1"), p = n.replace(/^.*[\\/]/, "").replace(/\.(exe|cmd|bat|ps1)$/, ""); return PACKAGES[n] || PACKAGES[p] || p; }; // vercel@latest is vercel
 
 const MADE = /^(node_modules|dist|build|out|target|coverage|bin|obj|tmp|temp|\.next|\.nuxt|\.svelte-kit|\.turbo|\.parcel-cache|\.cache|__pycache__|\.pytest_cache|\.mypy_cache|\.venv|venv|\.gradle|.*\.(log|pyc|tmp))$/i; // rebuilt by a command
 const born = (f) => { try { const s = fs.lstatSync(f); return s.birthtimeMs || s.ctimeMs; } catch (_) { return Infinity; } };
@@ -55,6 +56,7 @@ function unwrap(w) {
     const p = program(w[0]);
     if (/^(pnpm|yarn|npm|bun|uv|poetry|pipenv|bundle)$/.test(p) && /^(dlx|exec|x|run)$/.test(w[1]) && !(w[1] === "run" && /^(pnpm|yarn|npm|bun)$/.test(p))) w.splice(0, 2);
     else if (/^(python[\d.]*|py)$/.test(p) && w[1] === "-m") w.splice(0, 2);
+    else if (/^(python[\d.]*|py|php)$/.test(p) && /^(manage\.py|artisan)$/.test(program(w[1]))) w.shift();
     else if (p in WRAPS) w.shift();
     else break;
     while (/^-/.test(w[0] || "")) w.splice(0, WRAPS[p] && WRAPS[p].test(w[0]) ? 2 : 1);
@@ -66,7 +68,7 @@ function unwrap(w) {
 const SQL = /\b(drop\s+(table|database|schema|view|index|column|user|role|collection|function|type)|truncate|delete\s+from|flushall|flushdb|deleteMany|dropDatabase)\b/i;
 const words = (l) => new RegExp(`^(${l})$`);
 const GH = words("create|merge|close|delete|edit|comment|review|run|set|upload|fork|rename|archive|reopen|ready|sync|enable|disable|cancel|rerun|lock|transfer|pin");
-const CLOUD = words("aws|gcloud|az|gsutil|vercel|netlify|firebase|wrangler|fly|flyctl|railway|surge|eas|serverless|sls|sst|cdk|heroku|doctl|hostinger|terraform|tofu|pulumi|kubectl|helm|ansible-playbook|supabase|render|amplify|cap|kamal|gh-pages|dokku");
+const CLOUD = words("aws|gcloud|az|gsutil|vercel|netlify|firebase|wrangler|fly|flyctl|railway|surge|eas|serverless|sls|sst|cdk|heroku|doctl|hostinger|terraform|tofu|pulumi|kubectl|helm|ansible-playbook|supabase|render|amplify|cap|kamal|gh-pages|dokku|convex|expo|bq");
 const LOCAL = /^(https?:\/\/)?(localhost|127(\.\d+){1,3}|0\.0\.0\.0|\[::1\]|[\w-]+\.(test|localhost|local))(?=[:/]|$)/i;
 
 function statement(s, cwd, ps, depth, since) {
@@ -83,33 +85,40 @@ function statement(s, cwd, ps, depth, since) {
     if ((v === "clean" && flag("-[a-zA-Z]*[xX][a-zA-Z]*")) || (v === "stash" && /^(drop|clear)$/.test(r[0])) || (v === "reflog" && /^(expire|delete)$/.test(r[0])) || /^filter-(branch|repo)$/.test(v) || (v === "gc" && flag("--prune=(now|all)")) || (v === "update-ref" && flag("-d"))) return "delete";
     return v === "branch" && flag("-[a-z]*[dD][a-z]*|--delete") && r.some((x) => !x.startsWith("-") && !x.startsWith("night/")) ? "delete" : "";
   }
-  if (p === "gh" || p === "glab") {
+  if (/^(rails|rake|artisan|manage\.py|typeorm|sequelize(-cli)?)$/.test(p) && has(/^(db:(drop|reset)|migrate:(fresh|reset)|schema:drop|flush|reset_db)$/)) return "delete";
+  if (/^(dotnet|nuget)$/.test(p)) return args.includes("push") ? "deploy" : ""; // `dotnet publish` only builds
+  if (p === "npm" && (sub === "deprecate" || (sub === "dist-tag" && args[1] !== "ls"))) return "deploy";
+  if (p === "stripe") return has(/^--live$/) && !args.some((x) => /^(list|retrieve|search|listen|logs)$/.test(x)) ? "pay" : "";
+  if (p === "gh" || p === "glab" || p === "hub") {
     if (sub === "api") return /(-X|--method)[ =]?delete\b/i.test(a.join(" ")) ? "delete" : args.some((x) => /\/merge$/.test(x)) ? "merge" : has(/^(-f|-F|--field|--raw-field|--input)$/) || /(-X|--method)[ =]?(post|put|patch)\b/i.test(a.join(" ")) ? "push" : "";
     if (args[1] === "merge") return "merge";
     if (/^(delete|transfer|archive|rename)$/.test(args[1])) return "delete";
     return !GH.test(args[1] || "") ? "" : sub === "release" ? "deploy" : "push";
   }
-  if (/^(npm|pnpm|yarn|bun|cargo|poetry|gem|vsce|ovsx|uv|lerna|nx|changeset|twine|docker|podman|flutter|dart|mvn|gradle|gradlew|rake|make|just|task|composer|deno)$/.test(p)) {
+  if (/^(npm|pnpm|yarn|bun|cargo|poetry|gem|flit|hatch|ng|vsce|ovsx|uv|lerna|nx|changeset|twine|docker|podman|flutter|dart|mvn|gradle|gradlew|rake|make|just|task|composer|deno)$/.test(p)) {
     if (/^(docker|podman)$/.test(p) && ((sub === "volume" && /^(rm|remove|prune)$/.test(args[1])) || (args.includes("down") && has(/^(-v|--volumes)$/)) || (args.includes("prune") && has(/^--volumes$/)))) return "delete";
     if (args.some((x) => !/^(test|build|check|lint|dev|preview|pre|verify)|notes|log/i.test(x) && /^(publish|unpublish|deploy|release|upload)([:_-].*)?$|[:_-](publish|deploy|release|prod)$/i.test(x)) && !/^(add|install|i|remove|rm|uninstall|build|test)$/.test(sub)) return "deploy";
     return (/^(docker|podman|gem)$/.test(p) && sub === "push") || (p === "docker" && sub === "compose" && args[1] === "push") || (/^(docker|podman)$/.test(p) && has(/^--push$/)) ? "deploy" : "";
   }
   if (/^(npm-publish|semantic-release|np|release-it|goreleaser|capistrano)$/.test(p)) return "deploy";
+  if (p === "crontab" && has(/^-r$/)) return "delete";
   if (CLOUD.test(p)) {
+    if (/^(config|configure|auth)$/.test(sub)) return ""; // the tool's own settings, on this computer
+    if (SQL.test(a.join(" ")) && !has(/^--local$/)) return "delete";
     if (args.some((x) => /^(buy|purchase)$|:(buy|purchase)$|^register-domain$/.test(x))) return "pay";
-    if (args.some((x) => /^(rm|rb|delete|destroy|terminate|purge|remove|drop|disable)$|:(rm|delete|destroy|terminate|purge|remove|drop|disable)$|^(delete|terminate|remove|purge)-/.test(x)) || has(/^--?destroy$/) || (/^(railway|pulumi)$/.test(p) && sub === "down")) return "delete"; // before "put online": allowing one never allows the other
+    if (args.some((x) => /^(rm|rb|delete|destroy|terminate|purge|remove|drop|disable|uninstall)$|:(rm|delete|destroy|terminate|purge|remove|drop|disable|reset)$|^(delete|terminate|remove|purge)-/.test(x)) || has(/^--?destroy$/) || (/^(railway|pulumi)$/.test(p) && sub === "down")) return "delete"; // before "put online": allowing one never allows the other
     if (/^(vercel|netlify)$/.test(p)) return !sub || !/^(dev|build|link|env|ls|list|logs|inspect|login|whoami|pull|status|init|help)$/.test(sub) ? (has(/^(--version|-v)$/) ? "" : "deploy") : "";
     if (/^(terraform|tofu|pulumi)$/.test(p)) return /^(apply|up|import)$/.test(sub) ? "deploy" : "";
     if (p === "supabase" && sub === "db" && args[1] === "reset") return "delete";
     if (p === "aws" && sub === "s3" && /^(cp|mv|sync)$/.test(args[1])) return /^s3:/.test(args[args.length - 1]) || /^s3:/.test(args[3] || "") ? "deploy" : "";
     if (p === "gsutil") return /^(cp|mv|rsync)$/.test(sub) && /^gs:/.test(args[args.length - 1]) ? "deploy" : "";
-    return args.some((x) => /^(deploy|publish|up|submit|release|promote|apply|create|update|install|upgrade|rollback|push|scale|set|secret|migrate)$|^(put|create|update|publish|run|start|stop|send)-/.test(x)) || /^(surge|gh-pages|ansible-playbook|kamal|cap)$/.test(p) ? "deploy" : "";
+    return args.some((x) => /^(deploy|publish|up|submit|release|promote|apply|create|update|install|upgrade|rollback|push|scale|set|secret|migrate)$|:(deploy|publish|release|rollback|promote|set)$|^(put|create|update|publish|run|start|stop|send)-/.test(x)) || /^(surge|gh-pages|ansible-playbook|kamal|cap)$/.test(p) ? "deploy" : "";
   }
   if ((p === "ssh" && args.slice(1).some((x) => /(^|[\s;&|(/])(rm|rmdir|unlink|shred|truncate|dropdb|mkfs)(\s|$)/.test(x) || SQL.test(x))) || (p === "rclone" && /^(delete|purge)/.test(sub))) return "delete";
   if (/^(ssh|scp|sftp|lftp|ftp|ncftpput|rclone)$/.test(p)) return p === "scp" && !args[args.length - 1].includes(":") ? "" : p === "rclone" && !/^(copy|sync|move)/.test(sub) ? "" : has(/^(-V|--version)$/) ? "" : "deploy";
   if (p === "rsync") return /^[^/\\]{2,}:/.test(args[args.length - 1] || "") ? "deploy" : "";
   if (/^(curl|wget|http|https|xh|invoke-webrequest|invoke-restmethod|iwr|irm)$/.test(p)) {
-    const line = a.join(" "), url = args.find((x) => /^[a-z][a-z\d+.-]*:\/\/|^[\w-]+(\.[\w-]+)+|^\$\{?\w*(hook|slack|discord|telegram)/i.test(x)) || "";
+    const line = a.join(" "), url = args.find((x) => /^[a-z][a-z\d+.-]*:\/\/|^[\w-]+(\.[\w-]+)+|^\$/i.test(x)) || "";
     if (args.some((x) => LOCAL.test(x))) return "";
     if (/(^|\s)(-X\s?|--request[ =]|--method[ =]|-Method\s)?DELETE(\s|$)/.test(line)) return "delete";
     if (has(/^(-G|--get)$/)) return "";
@@ -118,7 +127,6 @@ function statement(s, cwd, ps, depth, since) {
   if (/^(sendmail|mail|mailx|mutt|msmtp|swaks|send-mailmessage)$/.test(p)) return "message";
   if (/^(psql|mysql|mariadb|mongosh?|sqlcmd|redis-cli|sqlite3|duckdb)$/.test(p)) return SQL.test(a.join(" ") + s.doc.join(" ")) && !(/^(sqlite3|duckdb)$/.test(p) && args[0] && !loses(args[0], cwd, since)) ? "delete" : "";
   if (p === "prisma") return (sub === "migrate" && /^(reset|deploy)$/.test(args[1])) || (sub === "db" && has(/^--(force-reset|accept-data-loss)$/)) ? "delete" : "";
-  if (/^(rails|rake|artisan)$/.test(p) && has(/^db:(drop|reset)$|^migrate:(fresh|reset)$/)) return "delete";
   if (/^(dropdb|mkfs(\..*)?|dd|diskpart|format|wipefs|shred)$/.test(p)) return p === "dd" && !has(/^of=\/dev\/(?!null)/) ? "" : p === "shred" && !args.some((t) => loses(t, cwd, since)) ? "" : "delete";
   if (/^(rm|unlink|shred)$/.test(p) && !args.length && s.w.some((x) => program(x) === "xargs")) return "delete"; // the list comes from elsewhere
   if (/^(rm|rmdir|rd|del|erase|remove-item|ri|trash|unlink)$/.test(p)) return a.filter((t) => !/^-|^\/[a-z]$/i.test(t) && !/^(SilentlyContinue|Stop)$/.test(t)).some((t) => loses(t, cwd, since)) ? "delete" : "";
@@ -141,6 +149,7 @@ function statement(s, cwd, ps, depth, since) {
 function shell(text, cwd, ps, since = Infinity, depth = 0) {
   if (depth > 4) return "";
   let here = cwd;
+  for (const [, n, v] of String(text).matchAll(/(?:^|[\s;&(])\$?(\w+)\s*=\s*["']?([^\s"';&]+)/g)) if (LOCAL.test(v)) text = String(text).split("${" + n + "}").join(v).replace(new RegExp(`\\$${n}\\b(?!\\s*=)`, "g"), () => v); // BASE=http://localhost:3000; curl "$BASE/x" stays on this computer
   // `> file` empties it first; the command reader drops redirections, so they are read here, texts between quotes apart.
   for (const m of String(text).replace(/"[^"]*\s[^"]*"|'[^']*\s[^']*'/g, " Q ").matchAll(/(?:^|[^>&\d=-])>\|?\s*["']?([^\s"'>&|;()]+)/g))
     if (!/^(\/dev\/|nul$|\$null$)/i.test(m[1])) { try { if (cwd && fs.statSync(path.resolve(cwd, m[1])).isFile() && loses(m[1], cwd, since)) return "delete"; } catch (_) { /* a new file */ } }
@@ -227,13 +236,13 @@ function test() { // node risky.js --test
   const assert = require("assert"), home = path.resolve("/home/u/work"), kind = (command) => risky("Bash", { command }, home);
   const CASES = { push: ["git push", "git -C /x push", "cd a && git push -u origin night/x", "bash -c 'git push'", "timeout 60 git push", "sudo -u x git push", "/usr/bin/git push", "git.exe push", "gh pr create --fill", "gh api repos/a/b/issues -f title=x", "echo $(git push)"],
     merge: ["gh pr merge 3", "gh api -X PUT repos/a/b/pulls/3/merge"],
-    deploy: ["npm publish", "gh release create v1", "npx vercel --prod", "npx --yes vercel --prod", "npx -y wrangler deploy", "pnpm dlx vercel --prod", "gcloud app deploy", "aws s3 sync dist s3://b", "lerna publish", "npm run deploy", "npm run deploy:prod", "make deploy", "scp a host:b", "rsync -a dist/ me@host:/www", "docker push a/b", "ssh me@host ls", "terraform apply", "twine upload dist/*", "python -m twine upload dist/*", "docker buildx build --push -t a/b .", "surge dist"],
-    message: ["curl -sd a=1 https://hooks.slack.com/x", 'curl -X POST "$WEBHOOK_URL" -d x', "curl --url smtps://smtp.x.io:465 --mail-from a@b.c --mail-rcpt d@e.f -T mail.txt", "curl -F file=@x.png -F channels=#general https://slack.com/api/chat", "curl -X POST -F document=@a.pdf https://api.telegram.org/bot1/sendDocument", "mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
+    deploy: ["npm publish", "gh release create v1", "npx vercel --prod", "npx --yes vercel --prod", "npx -y wrangler deploy", "pnpm dlx vercel --prod", "gcloud app deploy", "aws s3 sync dist s3://b", "lerna publish", "npm run deploy", "npm run deploy:prod", "make deploy", "scp a host:b", "rsync -a dist/ me@host:/www", "docker push a/b", "ssh me@host ls", "terraform apply", "twine upload dist/*", "python -m twine upload dist/*", "npx netlify-cli deploy --prod", "npx firebase-tools deploy", "npx vercel@latest --prod", "npx wrangler@4 deploy", "npm deprecate a b", "dotnet nuget push a.nupkg", "npx convex deploy", "heroku releases:rollback", "docker buildx build --push -t a/b .", "surge dist"],
+    message: ["curl -sd a=1 https://hooks.slack.com/x", 'curl -X POST "$WEBHOOK_URL" -d x', 'curl -X POST "$API_URL" -d a=b', "curl --url smtps://smtp.x.io:465 --mail-from a@b.c --mail-rcpt d@e.f -T mail.txt", "curl -F file=@x.png -F channels=#general https://slack.com/api/chat", "curl -X POST -F document=@a.pdf https://api.telegram.org/bot1/sendDocument", "mail -s hi a@b.c < x", "curl -X POST https://hooks.slack.com/x -d '{}'", "curl -d a=b https://x.io", "curl --json '{}' https://x.io/a"],
     pay: ["vercel domains buy shop.com"],
-    delete: ["terraform destroy -auto-approve", "terraform apply -destroy", "vercel rm shop --yes", "vercel remove shop", "netlify sites:delete --force", "heroku apps:destroy -a shop", "firebase hosting:disable -f", "ssh me@host 'rm -rf /var/www'", "ssh me@host 'cd /srv && rm a'", "rclone purge x:y", "railway down", "git push -f", "git push --force-with-lease origin x", "git push origin --delete main", "git push origin :main", "git push origin +main", "gh repo delete a/b --yes", "gh api -X DELETE repos/a/b", "rm -rf .git", "rm -rf *", "rm -rf ./*", "git clean -fdx", "git branch -D main", "git stash clear", "docker compose down -v", "supabase db reset", "mv ~/Documents /tmp/x",
+    delete: ["terraform destroy -auto-approve", "terraform apply -destroy", "vercel rm shop --yes", "vercel remove shop", "netlify sites:delete --force", "heroku apps:destroy -a shop", "firebase hosting:disable -f", "ssh me@host 'rm -rf /var/www'", "ssh me@host 'cd /srv && rm a'", "rclone purge x:y", "railway down", "php artisan migrate:fresh", "python manage.py flush", "npx typeorm schema:drop", "heroku pg:reset DATABASE", "helm uninstall a", "wrangler d1 execute a --remote --command 'drop table b'", "crontab -r", "npx vercel@latest remove shop --yes", "npx netlify-cli sites:delete --force", "npx firebase-tools firestore:delete --all-collections", "git push -f", "git push --force-with-lease origin x", "git push origin --delete main", "git push origin :main", "git push origin +main", "gh repo delete a/b --yes", "gh api -X DELETE repos/a/b", "rm -rf .git", "rm -rf *", "rm -rf ./*", "git clean -fdx", "git branch -D main", "git stash clear", "docker compose down -v", "supabase db reset", "mv ~/Documents /tmp/x",
       "rm -rf ~/Documents", "rm -rf ../other", "rm -rf .", "rm -rf \"$DIR\"", "sudo rm /etc/hosts", "curl -X DELETE https://x.io/1", "aws s3 rm --recursive s3://b", "psql -c 'drop table users'", "npx prisma migrate reset --force", "find / -name x -delete", "cd / && rm -rf a", "rm -rf /tmp", "xargs rm -f /etc/a"],
     "": ["npm run test:release", "make release-notes", "curl -G -d q=1 https://x.io", "git branch -D night/try", "git reset --hard HEAD", "git clean -fd", "mv a.js b.js", "docker compose down", "rm -rf dist/*", "git commit -m \"ready to git push\"", "git stash push", "git log --oneline", "cat <<'EOF' > n.md\ngit push\nEOF", "echo 'then git push'", "vercel dev", "npm run build", "npm install release-it", "npm test", "rsync -a a/ b/", "rm -rf dist node_modules", "rm -rf /tmp/x", `rm -f ${home}/none.txt 2>/dev/null`, "git rm old.js", "npm rm left-pad",
-      "docker run --rm app", "gh pr view 3", "gh run list", "curl -s https://x.io/a.json", "curl -X POST http://localhost:3000/api -d '{}'", "curl -d a=1 http://127.0.0.1:5000/api", "curl -X DELETE http://127.0.0.1:8000/items/1", "curl -sSfLo a.zip https://x.io/a.zip", "wget -T 10 https://x.io/a.zip", "python -m http.server 8000", "docker buildx build -t a .", "rm -f *.log", "find . -name '*.pyc' -delete", "psql -c 'select dropped from t'", "psql -c 'select 1'", "scp host:a .", "node deploy.test.js", "cd sub && rm -rf dist", "npm publish --dry-run", "aws s3 ls", "docker compose up -d", "grep -rn 'npm publish' .", "wget https://x.io/f.zip"] };
+      "docker run --rm app", "gh pr view 3", "gh run list", "curl -s https://x.io/a.json", "curl -X POST http://localhost:3000/api -d '{}'", "curl -d a=1 http://127.0.0.1:5000/api", "gcloud config set project a", "dotnet publish", "python manage.py migrate", "npx wrangler@latest dev", "npx netlify-cli build", 'BASE=http://localhost:3000; curl -X POST "$BASE/api" -d x', "curl -X DELETE http://127.0.0.1:8000/items/1", "curl -sSfLo a.zip https://x.io/a.zip", "wget -T 10 https://x.io/a.zip", "python -m http.server 8000", "docker buildx build -t a .", "rm -f *.log", "find . -name '*.pyc' -delete", "psql -c 'select dropped from t'", "psql -c 'select 1'", "scp host:a .", "node deploy.test.js", "cd sub && rm -rf dist", "npm publish --dry-run", "aws s3 ls", "docker compose up -d", "grep -rn 'npm publish' .", "wget https://x.io/f.zip"] };
   for (const [k, l] of Object.entries(CASES)) for (const c of l) assert.strictEqual(kind(c), k, c);
   assert.strictEqual(risky("PowerShell", { command: "Remove-Item -Recurse dist" }, home), ""); assert.strictEqual(risky("PowerShell", { command: "Remove-Item -Recurse -Force $env:USERPROFILE/x" }, home), "delete");
   for (const [n, k] of Object.entries({ mcp__Gmail__send_message: "message", mcp__Gmail__send_draft: "message", mcp__Gmail__create_draft: "", mcp__Gmail__delete_draft: "delete", mcp__x__send_email_to_list: "message", mcp__s__slack_post_status: "message", mcp__X__search_threads: "", mcp__x__deleteRepo: "delete", mcp__pay__refund_order: "pay",
