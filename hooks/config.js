@@ -2,7 +2,7 @@
 //   <claude config dir>/colindo/config.json          { level, language, welcomed, browserTests, brain: { kind, name, how } }
 //   <claude config dir>/colindo/taste/<profile>.md    visual taste, one file per profile (skill colindo:taste)
 //   <claude config dir>/colindo/nights/<id>.json     night mode, one file per session (hooks/night.js); limits.json: the usage the band last saw
-//   <claude config dir>/colindo/sessions/<id>.log    one line per event: "a" = sub-agent started, "s N" = N tokens kept out, "l X" = level announced, "h" = advice given on a heavy agent; the other letters belong to night.js (n) and day.js (p x q e k b)
+//   <claude config dir>/colindo/sessions/<id>.log    one line per event: "a" = sub-agent started, "s N" = N tokens kept out, "l X" = level announced, "h" = advice given on a heavy agent; the other letters belong to night.js (n, and w "text" = a message Claude scheduled) and day.js (p x q e k b)
 // CLI: node config.js show | level <off|low|medium|full|strict> | language <name|auto> | browser-tests <on|off> | brain (JSON on stdin) | no-brain | create-brain <folder> | taste | uninstall [--yes] [plugin data folder]
 const fs = require("fs"), path = require("path"), os = require("os");
 

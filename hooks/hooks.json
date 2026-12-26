@@ -1,5 +1,5 @@
 {
-  "description": "Colindo 1.7.1: method by level, questions first, the lock on \"done\", agent checks, memory after compaction, large outputs kept out of context, new model alert, guard before a git push, level band, night mode",
+  "description": "Colindo 1.7.2: method by level, questions first, the lock on \"done\", agent checks, memory after compaction, large outputs kept out of context, new model alert, guard before a git push, level band, night mode",
   "modules": [
     "./band/register.tsx"
   ],
@@ -46,7 +46,7 @@
         ]
       },
       {
-        "matcher": "^(AskUserQuestion|EnterPlanMode|ExitPlanMode|mcp__.*)$",
+        "matcher": "^(AskUserQuestion|EnterPlanMode|ExitPlanMode|CronCreate|ScheduleWakeup|mcp__.*)$",
         "hooks": [
           {
             "type": "command",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.2 (beta), 2026-12
+
+- In the Claude app, Colindo no longer heard the user. The app now puts a technical note (time zone, memory) in front of each message, and Colindo took the whole message for a machine's: night mode believed that nobody had written and refused to stop, and by day the questions first, `/colindo:level` and the offer of night mode did nothing. The note is now taken off and the message counts. A message that holds only such a note, a notification, or words from another agent or session still does not.
+- Night mode: its own wake-up never counts as the user, nor does any other message that Claude scheduled for later, even before the night.
+- Night mode: say yes while it works to something it held back, and `allow` adds it to the plan. Before, the night had to be stopped and prepared again. It opens only in the half hour after a message from you, and Claude is told to add only what you said yes to.
+
 ## 1.7.1 (beta), 2026-12
 
 Found by giving 1.7.0 to agents that had never seen it.

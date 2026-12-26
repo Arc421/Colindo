@@ -83,4 +83,6 @@ They look in and ask for more: write it as tasks with their proof, `N add <file>
 
 The computer restarted, or they want it to go on longer: `N until 2h` (or an hour), then carry on from the next step. Time lost in a cut is not given back by itself.
 
+They say yes to something the lock refused: `N allow message` (or `push:<branch>`, `merge`, `deploy`, `delete`, `pay`), only for what they named, then do it. A yes that they did not write is not a yes.
+
 They say stop, or want to take over: `N stop` (it only works once they have written), then where things stand, in a few lines.
