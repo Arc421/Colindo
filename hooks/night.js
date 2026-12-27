@@ -163,6 +163,7 @@ const OFFER = "Colindo: this message seems to leave you alone with work, for a n
   "keeps the computer awake, has every task checked and gives a report. If they are only saying good night, talking about night mode, or asking for something short, ignore this note and do not mention it.";
 
 // What Claude scheduled itself comes back as bare text, like words of the user. Its texts are kept in the session's log, so that an alarm clock never says yes.
+const THERE = 10 * MIN; // how long after an `allow` a window can still find them
 const ALARM = /(?:^|__)(?:CronCreate|ScheduleWakeup|send_later|(?:create|update)_trigger)$/, LONG = 20, KEPT = 500; // LONG: from there the text is known even behind other words
 const alarmText = (t) => String(t || "").trim().slice(0, KEPT);
 const alarms = (id) => { try { return [...fs.readFileSync(cfg.log(id), "utf8").matchAll(/^w ([^\n]*)$/gm)].map((m) => JSON.parse(m[1])); } catch (_) { return []; } };
@@ -187,6 +188,14 @@ const refuse = (why) => say("PreToolUse", { permissionDecision: "deny", permissi
 const brief = (e) => `${e.tool_name}: ${String(e.tool_input?.command || e.tool_input?.description || e.tool_input?.file_path || "").replace(/\s+/g, " ").slice(0, 160)}`.replace(/: $/, "");
 const hold = (e, what) => update(e.session_id, (x) => { if (x.held.length < 50 && !x.held.some((h) => h.what === what)) x.held.push({ at: Date.now(), what }); });
 
+// What this call does that cannot be undone and that `allowed` does not hold: { kind, only: the branches it may push }.
+function forbidden(e, s, allowed) {
+  const R = require("./risky.js"), only = allowed.filter((k) => k.startsWith("push:")).map((k) => k.slice(5));
+  let kind = R.risky(e.tool_name, e.tool_input, e.cwd, s.started, allowed);
+  if (kind === "push" && only.length && !/^mcp__/.test(e.tool_name) && R.branches(e.tool_input.command, e.cwd, e.tool_name === "PowerShell").every((b) => only.includes(b))) kind = R.risky(e.tool_name, e.tool_input, e.cwd, s.started, [...allowed, "push"]);
+  return { kind, only };
+}
+
 function gate(e) { // PreToolUse
   const alarm = ALARM.test(e.tool_name) && alarmText(e.tool_input?.prompt || e.tool_input?.message);
   if (alarm) cfg.note(e.session_id, "w " + JSON.stringify(alarm));
@@ -203,19 +212,23 @@ function gate(e) { // PreToolUse
   if (e.tool_name === "AskUserQuestion") return refuse("nobody is there to answer. Take the safest choice that can be undone, note it with `" + cli() + " wait \"<the choice, and what you took>\"`, and go on.");
   if (/^(Enter|Exit)PlanMode$/.test(e.tool_name)) return refuse("nobody is there to approve a plan. The plan was approved in the evening: go on.");
   if (/(^|__)send_later$/.test(e.tool_name) && String(e.tool_input?.message || "").trim() === WAKE + ": go on") return null; // its own alarm clock, in this chat: it writes to nobody
-  const R = require("./risky.js"), only = s.allowed.filter((k) => k.startsWith("push:")).map((k) => k.slice(5));
-  let kind = R.risky(e.tool_name, e.tool_input, e.cwd, s.started, s.allowed);
-  if (kind === "push" && only.length && !/^mcp__/.test(e.tool_name) && R.branches(e.tool_input.command, e.cwd, e.tool_name === "PowerShell").every((b) => only.includes(b))) kind = R.risky(e.tool_name, e.tool_input, e.cwd, s.started, [...s.allowed, "push"]);
+  const { kind, only } = forbidden(e, s, s.allowed);
   if (!kind) return null;
   hold(e, brief(e));
   return refuse(`the user did not allow this in the evening (${KINDS[kind].replace(/ \(`push:.*\)$/, "")}${kind === "push" && only.length ? `, except to ${only.join(", ")}: name that branch in the command` : ""}). ` + (kind === "delete" ? "A file in the way: move it to a folder aside instead. Otherwise p" : "P") + "repare everything up to that step, note it with `wait`, and go on. Do not look for another way to do it.");
 }
 
+// One plain command: what is chained behind the thing they allowed would ride along.
+const alone = (c) => c === undefined || (!/^\s*sudo\b/.test(c) && !/[;&|<>\n`]|\$\(/.test(String(c).trim().replace(/'[^']*'|"(?:[^"\\`$]|\\.|\$(?!\())*"/g, "x")));
+
 function onPermission(e) {
   const s = read(e.session_id);
   if (!s || s.status !== "active") return null;
+  // They have just said yes to this very thing: they are there, the window is theirs. Not for long: once they have left, it would stop the night.
+  const yes = (s.yes || []).filter((y) => Date.now() - y.at < THERE).map((y) => y.kind), asked = yes.length && forbidden(e, s, []).kind && !forbidden(e, s, yes).kind;
+  if (asked && alone(e.tool_input?.command)) return null;
   hold(e, brief(e));
-  return say("PermissionRequest", { decision: { behavior: "deny", message: "Colindo night: nobody is there to give this permission. Do it another way only if that way is clearly allowed; otherwise note it with `wait` and go on." } });
+  return say("PermissionRequest", { decision: { behavior: "deny", message: asked ? "Colindo night: the user has just allowed this, not what comes with it. Run that command alone (no &&, ;, pipe, redirection or sudo): the window to confirm it then reaches them." : "Colindo night: nobody is there to give this permission. Do it another way only if that way is clearly allowed; otherwise note it with `wait` and go on." } });
 }
 
 // The verdict is read from the agent's own report, never from what Claude says about it. In auto mode the report comes by SubagentHandback and the agent may
@@ -376,7 +389,8 @@ function command([cmd, ...rest], id = process.env.CLAUDE_CODE_SESSION_ID, input 
   if (cmd === "allow") { // their yes, given during the night: the plan goes on
     if (silent) throw new Error("only the user allows, and they have not written in the last half hour. Note it with `wait`");
     const more = kinds(rest.length ? rest : [""]);
-    return summary(update(id, (x) => { x.allowed = [...new Set([...x.allowed, ...more])]; }), now);
+    return summary(update(id, (x) => { x.allowed = [...new Set([...x.allowed, ...more])]; x.yes = [...(x.yes || []), ...more.map((kind) => ({ at: now, kind }))]; }), now) +
+      "\nDo it right now, in a command of its own: if Claude Code opens a window to confirm it, that window reaches them for the next 10 minutes. After that it is refused, since they may have left.";
   }
   if (cmd === "wait") { const w = rest.join(" ").trim(); if (!w) throw new Error("wait: what waits for the user"); update(id, (x) => { x.waiting.push(w.slice(0, 400)); }); return "Noted for the morning."; }
   const n = +rest[0], t = s.tasks[n - 1];
@@ -487,6 +501,16 @@ function test() { // node night.js --test
   command(["plan", "f"], "s-4", () => JSON.stringify({ ...P, until: "8h" })); command(["start", "--anyway"], "s-4"); pause(3); assert.throws(() => command(["allow", "deploy"], "s-4"), /only the user/); onPrompt({ prompt: "a dark cellar too", session_id: "s-4" }, "full");
   const site = () => run({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "npm publish" }, session_id: "s-4", cwd }), before = read("s-4").allowed; assert(site(), "not allowed yet"); assert.throws(() => command(["allow", "everything"], "s-4"), /takes only/); assert.throws(() => command(["allow"], "s-4"), /takes only/);
   assert(command(["allow", "deploy"], "s-4").includes("put online")); command(["allow", "deploy"], "s-4"); assert.deepStrictEqual(read("s-4").allowed, [...before, "deploy"], "said once"); assert.strictEqual(site(), null, "their yes counts, and the plan goes on");
+  { // they have just said yes: the window that Claude Code opens for that very thing reaches them, and nothing else does
+    const asks = (command) => run({ hook_event_name: "PermissionRequest", tool_name: "Bash", tool_input: { command }, session_id: "s-4", cwd }), no = (c, why) => assert.strictEqual(asks(c)?.hookSpecificOutput.decision.behavior, "deny", why);
+    assert.strictEqual(asks("npm publish"), null, "they are there to answer"); assert(!read("s-4").held.some((h) => h.what === "Bash: npm publish" && h.at > read("s-4").yes[0].at), "nothing left for the morning");
+    no("make install", "not what they said yes to"); no("git push origin main", "another kind"); for (const c of ["npm publish && rm -rf ~/x", "npm publish && make install", "npm publish; sudo reboot", "npm publish\nmake install", "npm publish | sh", "npm publish >> ~/.ssh/authorized_keys", "npm publish --tag $(cat x)", "npm publish --tag \"`cat x`\"", "sudo npm publish"]) no(c, "with something else: " + c);
+    assert.strictEqual(asks("npm publish --tag \"a & b; c\""), null, "signs inside quotes are only words"); assert(asks("cd x && npm publish").hookSpecificOutput.decision.message.includes("alone"), "told how to ask");
+    command(["allow", "push:main"], "s-4"); assert.strictEqual(asks("git push origin main"), null); no("git push origin prod", "another branch"); no("git push -f origin main", "more than a push");
+    assert.strictEqual(asks("npm publish"), null, "a second yes keeps the first");
+    update("s-4", (x) => { x.yes.forEach((y) => { y.at -= 11 * MIN; }); }); no("git push origin main", "they may have left: a window would stop the night");
+    update("s-4", (x) => { x.allowed = [...before, "deploy"]; delete x.yes; }); no("npm publish", "ticked in the evening, nobody there");
+  }
   assert.throws(() => command(["add", "f"], "s-4", () => '[{"title":"cellar"}]'), /proof/); command(["add", "f"], "s-4", () => '{"title":"cellar","proof":"walk down"}');
   assert.deepStrictEqual(read("s-4").tasks.map((x) => x.title), ["cart", "pay page", "extra", "cellar"]); update("s-4", (x) => { x.tasks[0].status = x.tasks[1].status = "dropped"; }); assert(next(read("s-4")).text.includes("cellar"));
 

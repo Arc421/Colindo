@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.3 (beta), 2026-12
+
+- Night mode: a yes given during the night now goes all the way. `allow` opened the lock, but when Claude Code then asked the user to confirm (a push to `main`, for example), night mode refused that window in their place, as if nobody were there. For ten minutes after their yes, the window reaches them, only for what they have just allowed. Everything else is still refused and left for the morning.
+
 ## 1.7.2 (beta), 2026-12
 
 - In the Claude app, Colindo no longer heard the user. The app now puts a technical note (time zone, memory) in front of each message, and Colindo took the whole message for a machine's: night mode believed that nobody had written and refused to stop, and by day the questions first, `/colindo:level` and the offer of night mode did nothing. The note is now taken off and the message counts. A message that holds only such a note, a notification, or words from another agent or session still does not.
